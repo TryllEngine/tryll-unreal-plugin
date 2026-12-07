@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "AudioDrivenAnimationMood.h"
+#include "TryllMetaHumanLipSyncPaths.h"
 
 namespace UE::NNE
 {
@@ -44,6 +45,12 @@ private:
 	TArray<float> AudioBuffer;
 	TArray<float> CurveValues;
 	TArray<int64> Step;
+#if TRYLL_LIPSYNC_STREAMING_MODEL
+	// State the 5.8 model feeds back each hop: recent mood, and the blink schedule.
+	TArray<float> MoodState;
+	TArray<int64> BlinkBound;
+	TArray<int64> BlinkSel;
+#endif
 	TArray<float> InputBuffer;
 
 	FCriticalSection ParamsLock;

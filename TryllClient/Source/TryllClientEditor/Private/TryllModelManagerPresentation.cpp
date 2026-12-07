@@ -12,6 +12,25 @@ FString FTryllModelManagerPresentation::FmtDecimalBytes(int64 Bytes)
 	return FString::Printf(TEXT("%lld KB"), Bytes / 1000);
 }
 
+FString FTryllModelManagerPresentation::DisplayEngine(const FString& Engine, const FString& Provider)
+{
+	return Provider == TEXT("lingotion") ? FString(TEXT("lingotion")) : Engine;
+}
+
+FString FTryllModelManagerPresentation::LingotionMemoryText(int64 FootprintBytes)
+{
+	const FString Where = TEXT("Runs on the CPU, so it is held in RAM; there is no GPU placement to choose.");
+	if (FootprintBytes <= 0)
+	{
+		return Where;
+	}
+	const int64 High = static_cast<int64>(static_cast<double>(FootprintBytes) * 1.5);
+	return FString::Printf(
+		TEXT("%s About %s–%s when loaded (an estimate from its files; Lingotion reads them when the "
+		     "voice first speaks). Voices of one language loaded together share their language files."),
+		*Where, *FmtDecimalBytes(FootprintBytes), *FmtDecimalBytes(High));
+}
+
 FString FTryllModelManagerPresentation::FmtSpeed(float BytesPerSec)
 {
 	if (BytesPerSec >= 1000000.f) return FString::Printf(TEXT("%.1f MB/s"), BytesPerSec / 1.0e6f);

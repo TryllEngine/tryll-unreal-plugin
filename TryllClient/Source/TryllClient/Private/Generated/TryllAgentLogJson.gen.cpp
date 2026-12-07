@@ -152,6 +152,10 @@ void Write_Tryll_GetAgentVariablesRequest(FTryllJsonWriter& W, const ::Tryll::Ge
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
 void Write_Tryll_GetAgentVariablesResponse(FTryllJsonWriter& W, const ::Tryll::GetAgentVariablesResponse* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
+void Write_Tryll_GetLingotionStatusRequest(FTryllJsonWriter& W, const ::Tryll::GetLingotionStatusRequest* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
+void Write_Tryll_GetLingotionStatusResponse(FTryllJsonWriter& W, const ::Tryll::GetLingotionStatusResponse* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
 void Write_Tryll_GetMemoryConsumptionRequest(FTryllJsonWriter& W, const ::Tryll::GetMemoryConsumptionRequest* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
 void Write_Tryll_GetMemoryConsumptionResponse(FTryllJsonWriter& W, const ::Tryll::GetMemoryConsumptionResponse* T,
@@ -164,6 +168,10 @@ void Write_Tryll_ImportDialogRequest(FTryllJsonWriter& W, const ::Tryll::ImportD
     flatbuffers::FlatBufferBuilder& Fbb, const ::Tryll::ImportDialogRequest* T,
     std::vector<FTryllOmittedField>& Omitted, const std::string& Prefix);
 void Write_Tryll_ImportDialogResponse(FTryllJsonWriter& W, const ::Tryll::ImportDialogResponse* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
+void Write_Tryll_ImportLingotionPackRequest(FTryllJsonWriter& W, const ::Tryll::ImportLingotionPackRequest* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
+void Write_Tryll_ImportLingotionPackResponse(FTryllJsonWriter& W, const ::Tryll::ImportLingotionPackResponse* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
 void Write_Tryll_ImportMutableKbRequest(FTryllJsonWriter& W, const ::Tryll::ImportMutableKbRequest* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
@@ -264,6 +272,8 @@ void Write_Tryll_NodeParams_ClassifyAttributeChoice(FTryllJsonWriter& W, const :
 void Write_Tryll_NodeParams_ClassifyAttributeDef(FTryllJsonWriter& W, const ::Tryll::NodeParams::ClassifyAttributeDef* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
 void Write_Tryll_NodeParams_ClassifyAttributesLLMParams(FTryllJsonWriter& W, const ::Tryll::NodeParams::ClassifyAttributesLLMParams* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
+void Write_Tryll_NodeParams_ClassifyIntentClassThreshold(FTryllJsonWriter& W, const ::Tryll::NodeParams::ClassifyIntentClassThreshold* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
 void Write_Tryll_NodeParams_ClassifyIntentEntry(FTryllJsonWriter& W, const ::Tryll::NodeParams::ClassifyIntentEntry* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
@@ -387,6 +397,8 @@ void Write_Tryll_TtsAudioFrame(FTryllJsonWriter& W, const ::Tryll::TtsAudioFrame
     std::vector<FTryllOmittedField>& Omitted, const std::string& Prefix);
 std::string Label_Tryll_TtsAudioFrame(const ::Tryll::TtsAudioFrame* T);
 void Write_Tryll_TtsCapabilitiesInfo(FTryllJsonWriter& W, const ::Tryll::TtsCapabilitiesInfo* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
+void Write_Tryll_TtsEmotionInfo(FTryllJsonWriter& W, const ::Tryll::TtsEmotionInfo* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
 void Write_Tryll_TtsInlineTagInfo(FTryllJsonWriter& W, const ::Tryll::TtsInlineTagInfo* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix);
@@ -988,6 +1000,16 @@ void Write_Tryll_CreateSessionRequest(FTryllJsonWriter& W, const ::Tryll::Create
         W.Key("model_config");
         Write_Tryll_SessionModelConfig(W, T->model_config(), Omitted, Prefix + "model_config.");
     }
+    if (T->client_runtime() != nullptr)
+    {
+        W.Key("client_runtime");
+        W.String(std::string_view(T->client_runtime()->c_str(), T->client_runtime()->size()));
+    }
+    if (T->client_platform() != nullptr)
+    {
+        W.Key("client_platform");
+        W.String(std::string_view(T->client_platform()->c_str(), T->client_platform()->size()));
+    }
     W.EndObject();
 }
 
@@ -1235,6 +1257,15 @@ void Write_Tryll_DeliveryMode(FTryllJsonWriter& W, const ::Tryll::DeliveryMode* 
     W.Float(T->expressiveness());
     W.Key("speed_scale");
     W.Float(T->speed_scale());
+    if (T->emotion() != nullptr)
+    {
+        W.Key("emotion");
+        W.String(std::string_view(T->emotion()->c_str(), T->emotion()->size()));
+    }
+    W.Key("loudness_scale");
+    W.Float(T->loudness_scale());
+    W.Key("sentence_gap_ms");
+    W.Float(T->sentence_gap_ms());
     W.EndObject();
 }
 
@@ -1783,6 +1814,52 @@ void Write_Tryll_GetAgentVariablesResponse(FTryllJsonWriter& W, const ::Tryll::G
     W.EndObject();
 }
 
+void Write_Tryll_GetLingotionStatusRequest(FTryllJsonWriter& W, const ::Tryll::GetLingotionStatusRequest* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix)
+{
+    if (T == nullptr) { W.BeginObject(); W.EndObject(); return; }
+    W.BeginObject();
+    W.Key("request_id");
+    W.UInt64(T->request_id());
+    W.EndObject();
+}
+
+void Write_Tryll_GetLingotionStatusResponse(FTryllJsonWriter& W, const ::Tryll::GetLingotionStatusResponse* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix)
+{
+    if (T == nullptr) { W.BeginObject(); W.EndObject(); return; }
+    W.BeginObject();
+    W.Key("request_id");
+    W.UInt64(T->request_id());
+    W.Key("enabled");
+    W.Bool(T->enabled());
+    W.Key("available");
+    W.Bool(T->available());
+    if (T->unavailable_reason() != nullptr)
+    {
+        W.Key("unavailable_reason");
+        W.String(std::string_view(T->unavailable_reason()->c_str(), T->unavailable_reason()->size()));
+    }
+    if (T->folder() != nullptr)
+    {
+        W.Key("folder");
+        W.String(std::string_view(T->folder()->c_str(), T->folder()->size()));
+    }
+    W.Key("licence");
+    switch (T->licence())
+    {
+    case ::Tryll::LingotionLicenceStatus_NotSet: W.String("NotSet"); break;
+    case ::Tryll::LingotionLicenceStatus_Pending: W.String("Pending"); break;
+    case ::Tryll::LingotionLicenceStatus_Valid: W.String("Valid"); break;
+    case ::Tryll::LingotionLicenceStatus_Invalid: W.String("Invalid"); break;
+    case ::Tryll::LingotionLicenceStatus_Unknown: W.String("Unknown"); break;
+    default: W.Int64(static_cast<std::int64_t>(T->licence())); break;
+    }
+    W.Key("voice_count");
+    W.UInt64(T->voice_count());
+    W.EndObject();
+}
+
 void Write_Tryll_GetMemoryConsumptionRequest(FTryllJsonWriter& W, const ::Tryll::GetMemoryConsumptionRequest* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix)
 {
@@ -1882,6 +1959,41 @@ void Write_Tryll_ImportDialogResponse(FTryllJsonWriter& W, const ::Tryll::Import
         for (flatbuffers::uoffset_t i = 0; i < T->warnings()->size(); ++i)
         {
             W.String(std::string_view(T->warnings()->Get(i)->c_str(), T->warnings()->Get(i)->size()));
+        }
+        W.EndArray();
+    }
+    W.EndObject();
+}
+
+void Write_Tryll_ImportLingotionPackRequest(FTryllJsonWriter& W, const ::Tryll::ImportLingotionPackRequest* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix)
+{
+    if (T == nullptr) { W.BeginObject(); W.EndObject(); return; }
+    W.BeginObject();
+    W.Key("request_id");
+    W.UInt64(T->request_id());
+    if (T->pack_path() != nullptr)
+    {
+        W.Key("pack_path");
+        W.String(std::string_view(T->pack_path()->c_str(), T->pack_path()->size()));
+    }
+    W.EndObject();
+}
+
+void Write_Tryll_ImportLingotionPackResponse(FTryllJsonWriter& W, const ::Tryll::ImportLingotionPackResponse* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix)
+{
+    if (T == nullptr) { W.BeginObject(); W.EndObject(); return; }
+    W.BeginObject();
+    W.Key("request_id");
+    W.UInt64(T->request_id());
+    if (T->added_models() != nullptr)
+    {
+        W.Key("added_models");
+        W.BeginArray();
+        for (flatbuffers::uoffset_t i = 0; i < T->added_models()->size(); ++i)
+        {
+            W.String(std::string_view(T->added_models()->Get(i)->c_str(), T->added_models()->Get(i)->size()));
         }
         W.EndArray();
     }
@@ -2514,6 +2626,13 @@ void Write_Tryll_ModelInfo(FTryllJsonWriter& W, const ::Tryll::ModelInfo* T,
         W.Key("tts_capabilities");
         Write_Tryll_TtsCapabilitiesInfo(W, T->tts_capabilities(), Omitted, Prefix + "tts_capabilities.");
     }
+    if (T->provider() != nullptr)
+    {
+        W.Key("provider");
+        W.String(std::string_view(T->provider()->c_str(), T->provider()->size()));
+    }
+    W.Key("footprint_bytes");
+    W.UInt64(T->footprint_bytes());
     W.EndObject();
 }
 
@@ -3402,6 +3521,25 @@ void Write_Tryll_NodeParams_ClassifyAttributesLLMParams(FTryllJsonWriter& W, con
     W.EndObject();
 }
 
+void Write_Tryll_NodeParams_ClassifyIntentClassThreshold(FTryllJsonWriter& W, const ::Tryll::NodeParams::ClassifyIntentClassThreshold* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix)
+{
+    if (T == nullptr) { W.BeginObject(); W.EndObject(); return; }
+    W.BeginObject();
+    if (T->name() != nullptr)
+    {
+        W.Key("name");
+        W.String(std::string_view(T->name()->c_str(), T->name()->size()));
+    }
+    W.Key("threshold");
+    W.Float(T->threshold());
+    W.Key("margin");
+    W.Float(T->margin());
+    W.Key("probability_margin");
+    W.Float(T->probability_margin());
+    W.EndObject();
+}
+
 void Write_Tryll_NodeParams_ClassifyIntentEntry(FTryllJsonWriter& W, const ::Tryll::NodeParams::ClassifyIntentEntry* T,
     const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix)
 {
@@ -3548,6 +3686,45 @@ void Write_Tryll_NodeParams_ClassifyIntentParams(FTryllJsonWriter& W, const ::Tr
         W.Key("not_found_exit");
         W.String(std::string_view(T->not_found_exit()->c_str(), T->not_found_exit()->size()));
     }
+    W.Key("match_mode");
+    switch (T->match_mode())
+    {
+    case ::Tryll::IntentMatchMode_NearestExample: W.String("NearestExample"); break;
+    case ::Tryll::IntentMatchMode_LabelCentroid: W.String("LabelCentroid"); break;
+    case ::Tryll::IntentMatchMode_LinearHead: W.String("LinearHead"); break;
+    default: W.Int64(static_cast<std::int64_t>(T->match_mode())); break;
+    }
+    W.Key("margin");
+    W.Float(T->margin());
+    W.Key("per_class_thresholds");
+    W.Bool(T->per_class_thresholds());
+    if (T->class_field() != nullptr)
+    {
+        W.Key("class_field");
+        W.String(std::string_view(T->class_field()->c_str(), T->class_field()->size()));
+    }
+    if (T->class_thresholds() != nullptr)
+    {
+        W.Key("class_thresholds");
+        W.BeginArray();
+        for (flatbuffers::uoffset_t i = 0; i < T->class_thresholds()->size(); ++i)
+        {
+            Write_Tryll_NodeParams_ClassifyIntentClassThreshold(W, T->class_thresholds()->Get(i), Omitted, Prefix + "class_thresholds.");
+        }
+        W.EndArray();
+    }
+    if (T->unsure_exit() != nullptr)
+    {
+        W.Key("unsure_exit");
+        W.String(std::string_view(T->unsure_exit()->c_str(), T->unsure_exit()->size()));
+    }
+    if (T->gate_filter() != nullptr)
+    {
+        W.Key("gate_filter");
+        W.String(std::string_view(T->gate_filter()->c_str(), T->gate_filter()->size()));
+    }
+    W.Key("probability_margin");
+    W.Float(T->probability_margin());
     W.EndObject();
 }
 
@@ -5292,6 +5469,36 @@ void Write_Tryll_TtsCapabilitiesInfo(FTryllJsonWriter& W, const ::Tryll::TtsCapa
     W.Bool(T->expressiveness());
     W.Key("num_speakers");
     W.Int64(T->num_speakers());
+    W.Key("loudness");
+    W.Bool(T->loudness());
+    if (T->emotions() != nullptr)
+    {
+        W.Key("emotions");
+        W.BeginArray();
+        for (flatbuffers::uoffset_t i = 0; i < T->emotions()->size(); ++i)
+        {
+            Write_Tryll_TtsEmotionInfo(W, T->emotions()->Get(i), Omitted, Prefix + "emotions.");
+        }
+        W.EndArray();
+    }
+    W.EndObject();
+}
+
+void Write_Tryll_TtsEmotionInfo(FTryllJsonWriter& W, const ::Tryll::TtsEmotionInfo* T,
+    const std::map<std::string, FTryllOmittedField>& Omitted, const std::string& Prefix)
+{
+    if (T == nullptr) { W.BeginObject(); W.EndObject(); return; }
+    W.BeginObject();
+    if (T->name() != nullptr)
+    {
+        W.Key("name");
+        W.String(std::string_view(T->name()->c_str(), T->name()->size()));
+    }
+    if (T->guide() != nullptr)
+    {
+        W.Key("guide");
+        W.String(std::string_view(T->guide()->c_str(), T->guide()->size()));
+    }
     W.EndObject();
 }
 
@@ -5704,6 +5911,10 @@ void Write_Tryll_VoiceProfile(FTryllJsonWriter& W, const ::Tryll::VoiceProfile* 
         W.Key("default_delivery_mode");
         W.String(std::string_view(T->default_delivery_mode()->c_str(), T->default_delivery_mode()->size()));
     }
+    W.Key("loudness");
+    W.Float(T->loudness());
+    W.Key("sentence_gap_ms");
+    W.Float(T->sentence_gap_ms());
     W.EndObject();
 }
 
@@ -6046,6 +6257,18 @@ void WriteMessage(FTryllJsonWriter& Writer, const std::uint8_t* Data, std::size_
         break;
     case ::Tryll::MessageBody_SetAgentDeliveryModeRequest:
         Write_Tryll_SetAgentDeliveryModeRequest(Writer, Root->body_as_SetAgentDeliveryModeRequest(), Map, "");
+        break;
+    case ::Tryll::MessageBody_ImportLingotionPackRequest:
+        Write_Tryll_ImportLingotionPackRequest(Writer, Root->body_as_ImportLingotionPackRequest(), Map, "");
+        break;
+    case ::Tryll::MessageBody_ImportLingotionPackResponse:
+        Write_Tryll_ImportLingotionPackResponse(Writer, Root->body_as_ImportLingotionPackResponse(), Map, "");
+        break;
+    case ::Tryll::MessageBody_GetLingotionStatusRequest:
+        Write_Tryll_GetLingotionStatusRequest(Writer, Root->body_as_GetLingotionStatusRequest(), Map, "");
+        break;
+    case ::Tryll::MessageBody_GetLingotionStatusResponse:
+        Write_Tryll_GetLingotionStatusResponse(Writer, Root->body_as_GetLingotionStatusResponse(), Map, "");
         break;
     default:
         Writer.BeginObject();
@@ -6867,6 +7090,34 @@ void ReadScope(const std::uint8_t* Data, std::size_t Size, ::Tryll::MessageBody&
         AgentId = static_cast<std::uint64_t>(Row->agent_id());
         break;
     }
+    case ::Tryll::MessageBody_ImportLingotionPackRequest:
+    {
+        const auto* Row = Root->body_as_ImportLingotionPackRequest();
+        if (Row == nullptr) break;
+        RequestId = static_cast<std::uint64_t>(Row->request_id());
+        break;
+    }
+    case ::Tryll::MessageBody_ImportLingotionPackResponse:
+    {
+        const auto* Row = Root->body_as_ImportLingotionPackResponse();
+        if (Row == nullptr) break;
+        RequestId = static_cast<std::uint64_t>(Row->request_id());
+        break;
+    }
+    case ::Tryll::MessageBody_GetLingotionStatusRequest:
+    {
+        const auto* Row = Root->body_as_GetLingotionStatusRequest();
+        if (Row == nullptr) break;
+        RequestId = static_cast<std::uint64_t>(Row->request_id());
+        break;
+    }
+    case ::Tryll::MessageBody_GetLingotionStatusResponse:
+    {
+        const auto* Row = Root->body_as_GetLingotionStatusResponse();
+        if (Row == nullptr) break;
+        RequestId = static_cast<std::uint64_t>(Row->request_id());
+        break;
+    }
     default: break;
     }
     (void)Size;
@@ -7403,7 +7654,7 @@ static const FTryllLogField kFields_Tryll_CreateSessionRequest[] = {
         "", "", "",
     },
     {
-        "game_name", "string", "Identifies the integration (e.g. \"test-chat\", \"qa-and-eval\", \"<partner-game>\"). Used for telemetry grouping.  Nullable — omitting it is valid for backward compatibility; the server will default to \"unknown\" when telemetry is enabled.",
+        "game_name", "string", "Identifies the integration (e.g. \"test-chat\", \"qa-and-eval\", \"<partner-game>\"). Logs and the dev monitor only — not a PostHog property. Nullable; the server defaults an empty value to the launcher project name, then \"unknown\".",
         "null", nullptr, 0,
         "", "",
         "", "", "",
@@ -7420,12 +7671,24 @@ static const FTryllLogField kFields_Tryll_CreateSessionRequest[] = {
         "", "",
         "SessionModelConfig", "", "",
     },
+    {
+        "client_runtime", "string", "Which SDK opened this session: \"unity\", \"unreal\", \"cpp\", or \"python\". Empty or omitted stays \"unknown\". Any other token is stored as \"other\". Filled by the SDK, not by game code. This is not the process that started the server.",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "client_platform", "string", "OS the connecting client is running on: \"windows\", \"macos\", \"linux\", \"android\", \"ios\", \"tvos\", or \"webgl\". Empty or omitted stays \"unknown\". Any other token is stored as \"other\". The editor reports its host OS, not the selected build target.",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
 };
 static const FTryllLogTable kTable_Tryll_CreateSessionRequest = {
     "CreateSessionRequest", "",
     "", "",
     false, false,
-    kFields_Tryll_CreateSessionRequest, 4,
+    kFields_Tryll_CreateSessionRequest, 6,
 };
 static const FTryllLogField kFields_Tryll_CreateSessionResponse[] = {
     {
@@ -7685,12 +7948,30 @@ static const FTryllLogField kFields_Tryll_DeliveryMode[] = {
         "", "",
         "", "", "",
     },
+    {
+        "emotion", "string", "Lingotion: one of the voice's emotions (TtsCapabilitiesInfo.emotions, e.g. \"Rage\", \"Grief\"). Intensity below 1 mixes it with the voice's neutral emotion. Empty = neutral delivery.",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "loudness_scale", "scalar", "Multiplies the profile loudness while the mode is active, 0.5-2.0. Ignored (must stay 1.0) on models without loudness control.",
+        "1", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "sentence_gap_ms", "scalar", "Least silence between two sentences while the mode is active, in ms at speed 1.0, 0-2000. Negative = use the profile's sentence_gap_ms.",
+        "-1", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
 };
 static const FTryllLogTable kTable_Tryll_DeliveryMode = {
     "DeliveryMode", "",
     "", "",
     false, false,
-    kFields_Tryll_DeliveryMode, 5,
+    kFields_Tryll_DeliveryMode, 8,
 };
 static const FTryllLogField kFields_Tryll_DestroyAgentRequest[] = {
     {
@@ -8362,6 +8643,71 @@ static const FTryllLogTable kTable_Tryll_GetAgentVariablesResponse = {
     false, false,
     kFields_Tryll_GetAgentVariablesResponse, 2,
 };
+static const FTryllLogField kFields_Tryll_GetLingotionStatusRequest[] = {
+    {
+        "request_id", "scalar", "",
+        "0", nullptr, 0,
+        "", "hidden",
+        "", "", "",
+    },
+};
+static const FTryllLogTable kTable_Tryll_GetLingotionStatusRequest = {
+    "GetLingotionStatusRequest", "",
+    "", "",
+    false, false,
+    kFields_Tryll_GetLingotionStatusRequest, 1,
+};
+static const char* kEnum_Tryll_GetLingotionStatusResponse_licence[] = { "NotSet", "Pending", "Valid", "Invalid", "Unknown" };
+static const FTryllLogField kFields_Tryll_GetLingotionStatusResponse[] = {
+    {
+        "request_id", "scalar", "",
+        "0", nullptr, 0,
+        "", "hidden",
+        "", "", "",
+    },
+    {
+        "enabled", "scalar", "",
+        "false", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "available", "scalar", "",
+        "false", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "unavailable_reason", "string", "",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "folder", "string", "",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "licence", "enum", "",
+        "NotSet", kEnum_Tryll_GetLingotionStatusResponse_licence, 5,
+        "", "",
+        "LingotionLicenceStatus", "", "",
+    },
+    {
+        "voice_count", "scalar", "",
+        "0", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+};
+static const FTryllLogTable kTable_Tryll_GetLingotionStatusResponse = {
+    "GetLingotionStatusResponse", "",
+    "", "",
+    false, false,
+    kFields_Tryll_GetLingotionStatusResponse, 7,
+};
 static const FTryllLogField kFields_Tryll_GetMemoryConsumptionRequest[] = {
     {
         "request_id", "scalar", "",
@@ -8480,6 +8826,46 @@ static const FTryllLogTable kTable_Tryll_ImportDialogResponse = {
     "", "",
     false, false,
     kFields_Tryll_ImportDialogResponse, 4,
+};
+static const FTryllLogField kFields_Tryll_ImportLingotionPackRequest[] = {
+    {
+        "request_id", "scalar", "",
+        "0", nullptr, 0,
+        "", "hidden",
+        "", "", "",
+    },
+    {
+        "pack_path", "string", "",
+        "", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+};
+static const FTryllLogTable kTable_Tryll_ImportLingotionPackRequest = {
+    "ImportLingotionPackRequest", "",
+    "", "",
+    false, false,
+    kFields_Tryll_ImportLingotionPackRequest, 2,
+};
+static const FTryllLogField kFields_Tryll_ImportLingotionPackResponse[] = {
+    {
+        "request_id", "scalar", "",
+        "0", nullptr, 0,
+        "", "hidden",
+        "", "", "",
+    },
+    {
+        "added_models", "vector", "",
+        "null", nullptr, 0,
+        "", "",
+        "", "string", "",
+    },
+};
+static const FTryllLogTable kTable_Tryll_ImportLingotionPackResponse = {
+    "ImportLingotionPackResponse", "",
+    "", "",
+    false, false,
+    kFields_Tryll_ImportLingotionPackResponse, 2,
 };
 static const char* kEnum_Tryll_ImportMutableKbRequest_compatibility[] = { "Strict", "AllowSchemaDrift" };
 static const FTryllLogField kFields_Tryll_ImportMutableKbRequest[] = {
@@ -8741,7 +9127,7 @@ static const FTryllLogField kFields_Tryll_LoadModelResponse[] = {
         "MemoryPlacement", "", "",
     },
     {
-        "backend", "string", "Backend that served the load: \"vulkan\" | \"cuda\" | \"rocm\" | \"cpu\" for llama.cpp, or the ONNX Runtime provider for Sherpa. Read-only — a client never chooses this. Which GPU API is available is a host decision: it is process-wide and one-shot for llama.cpp and compile-time for Sherpa. Empty when the load did not resolve a backend.",
+        "backend", "string", "Backend that served the load: \"vulkan\" | \"cuda\" | \"rocm\" | \"metal\" | \"cpu\" for llama.cpp, or the ONNX Runtime provider for Sherpa. Read-only — a client never chooses this. Which GPU API is available is a host decision: it is process-wide and one-shot for llama.cpp and compile-time for Sherpa. Empty when the load did not resolve a backend.",
         "null", nullptr, 0,
         "", "",
         "", "", "",
@@ -9252,12 +9638,24 @@ static const FTryllLogField kFields_Tryll_ModelInfo[] = {
         "", "",
         "TtsCapabilitiesInfo", "", "",
     },
+    {
+        "provider", "string", "",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "footprint_bytes", "scalar", "",
+        "0", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
 };
 static const FTryllLogTable kTable_Tryll_ModelInfo = {
     "ModelInfo", "",
     "", "",
     false, false,
-    kFields_Tryll_ModelInfo, 16,
+    kFields_Tryll_ModelInfo, 18,
 };
 static const char* kEnum_Tryll_ModelPlacementHint_placement[] = { "Auto", "Ram", "Vram" };
 static const char* kEnum_Tryll_ModelPlacementHint_hotwords[] = { "Default", "Off", "On" };
@@ -10284,6 +10682,38 @@ static const FTryllLogTable kTable_Tryll_NodeParams_ClassifyAttributesLLMParams 
     false, false,
     kFields_Tryll_NodeParams_ClassifyAttributesLLMParams, 13,
 };
+static const FTryllLogField kFields_Tryll_NodeParams_ClassifyIntentClassThreshold[] = {
+    {
+        "name", "string", "Class name, as written in the metadata field named by Class Field.",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "threshold", "scalar", "Max cosine distance for this class (0 = identical, 2 = opposite).",
+        "0.25", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "margin", "scalar", "How far the runner-up must trail. 0 = a near-tie still counts as Found.",
+        "0", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "probability_margin", "scalar", "LinearHead only: how far the runner-up's probability must trail for this class. Negative = the node's Probability Margin. 0 = a near-tie still counts as Found.",
+        "-1", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+};
+static const FTryllLogTable kTable_Tryll_NodeParams_ClassifyIntentClassThreshold = {
+    "ClassifyIntentClassThreshold", "",
+    "", "",
+    false, false,
+    kFields_Tryll_NodeParams_ClassifyIntentClassThreshold, 4,
+};
 static const FTryllLogField kFields_Tryll_NodeParams_ClassifyIntentEntry[] = {
     {
         "id", "string", "Label written to the output when this intent wins. The model never sees it. Must be unique among the intents.",
@@ -10410,6 +10840,7 @@ static const FTryllLogTable kTable_Tryll_NodeParams_ClassifyIntentLLMParams = {
     kFields_Tryll_NodeParams_ClassifyIntentLLMParams, 16,
 };
 static const char* kEnum_Tryll_NodeParams_ClassifyIntentParams_notify_client[] = { "Disabled", "OnFound", "Always" };
+static const char* kEnum_Tryll_NodeParams_ClassifyIntentParams_match_mode[] = { "NearestExample", "LabelCentroid", "LinearHead" };
 static const FTryllLogField kFields_Tryll_NodeParams_ClassifyIntentParams[] = {
     {
         "embedded_string_storage", "string", "Embedded file of example phrases, each labelled with its intent.",
@@ -10465,12 +10896,60 @@ static const FTryllLogField kFields_Tryll_NodeParams_ClassifyIntentParams[] = {
         "", "",
         "", "", "",
     },
+    {
+        "match_mode", "enum", "Nearest Example scores the closest phrasing. Label Centroid scores the centre of the label's phrasings. Linear Head ranks labels by a classifier trained on all phrasings at bake time; Probability Margin decides Unsure.",
+        "NearestExample", kEnum_Tryll_NodeParams_ClassifyIntentParams_match_mode, 3,
+        "", "",
+        "IntentMatchMode", "", "",
+    },
+    {
+        "margin", "scalar", "How far the next-best label must trail the winner. 0 (the default) never takes the Unsure exit, so existing graphs route exactly as before.",
+        "0", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "per_class_thresholds", "scalar", "When on, each label's class (Class Field) may supply its own threshold and margin. A class with no entry uses the node's Threshold and Margin. Turn this on when some intents are costlier to get wrong than others.",
+        "false", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "class_field", "string", "Metadata field that names each example's class. Required while Per-class Thresholds is on. Every example of one label must agree.",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "class_thresholds", "vector", "Threshold, margin and probability margin for the classes that should not use the node's.",
+        "null", nullptr, 0,
+        "", "",
+        "ClassifyIntentClassThreshold", "table", "ClassifyIntentClassThreshold",
+    },
+    {
+        "unsure_exit", "string", "Node to run when the best label is close enough but the runner-up is too close to call. Empty = end the turn. The event still carries the best label, with not_found_reason \"below_margin\".",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "gate_filter", "string", "Checked on the winning label's nearest example, after the threshold and before the margin. A failing label is Not Found with reason \"gated\", and the runner-up does not take its place. Empty = no gate.",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "probability_margin", "scalar", "Linear Head only: how far the winner's probability must lead the runner-up's (0-1). Less = Unsure. Margin is not used in that mode. A class threshold entry can set its own.",
+        "0.25", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
 };
 static const FTryllLogTable kTable_Tryll_NodeParams_ClassifyIntentParams = {
     "ClassifyIntentParams", "",
     "", "",
     false, false,
-    kFields_Tryll_NodeParams_ClassifyIntentParams, 9,
+    kFields_Tryll_NodeParams_ClassifyIntentParams, 17,
 };
 static const char* kEnum_Tryll_NodeParams_ContextOverrides_kv_cache_type[] = { "Inherit", "F16", "Q8_0", "Q4_0" };
 static const FTryllLogField kFields_Tryll_NodeParams_ContextOverrides[] = {
@@ -12465,12 +12944,44 @@ static const FTryllLogField kFields_Tryll_TtsCapabilitiesInfo[] = {
         "", "",
         "", "", "",
     },
+    {
+        "loudness", "scalar", "Accepts VoiceProfile.loudness / DeliveryMode.loudness_scale (Lingotion).",
+        "false", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "emotions", "vector", "Named emotions a delivery mode may set (DeliveryMode.emotion). Empty when the model has no emotion control.",
+        "null", nullptr, 0,
+        "", "",
+        "TtsEmotionInfo", "table", "TtsEmotionInfo",
+    },
 };
 static const FTryllLogTable kTable_Tryll_TtsCapabilitiesInfo = {
     "TtsCapabilitiesInfo", "",
     "", "",
     false, false,
-    kFields_Tryll_TtsCapabilitiesInfo, 9,
+    kFields_Tryll_TtsCapabilitiesInfo, 11,
+};
+static const FTryllLogField kFields_Tryll_TtsEmotionInfo[] = {
+    {
+        "name", "string", "",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "guide", "string", "",
+        "null", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+};
+static const FTryllLogTable kTable_Tryll_TtsEmotionInfo = {
+    "TtsEmotionInfo", "",
+    "", "",
+    false, false,
+    kFields_Tryll_TtsEmotionInfo, 2,
 };
 static const FTryllLogField kFields_Tryll_TtsInlineTagInfo[] = {
     {
@@ -12848,12 +13359,24 @@ static const FTryllLogField kFields_Tryll_VoiceProfile[] = {
         "", "",
         "", "", "",
     },
+    {
+        "loudness", "scalar", "Output volume multiplier. 1.0 = native. Must stay 1.0 on models without loudness control (every family except Lingotion).",
+        "1", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
+    {
+        "sentence_gap_ms", "scalar", "Least silence between two sentences, in ms at speed 1.0, 0-2000. The server measures the silence a sentence already ends with and adds only the rest; nothing after a turn's last sentence. Divided by the effective speed (speed x the mode's speed_scale). 0 = no padding. All families.",
+        "400", nullptr, 0,
+        "", "",
+        "", "", "",
+    },
 };
 static const FTryllLogTable kTable_Tryll_VoiceProfile = {
     "VoiceProfile", "",
     "", "",
     false, false,
-    kFields_Tryll_VoiceProfile, 11,
+    kFields_Tryll_VoiceProfile, 13,
 };
 static const FTryllLogField kFields_Tryll_WireAudioFormat[] = {
     {
@@ -12969,11 +13492,15 @@ const FTryllLogTable* FindTable(const char* Name)
         { kTable_Tryll_GetAgentKvCacheStatusResponse.Name, &kTable_Tryll_GetAgentKvCacheStatusResponse },
         { kTable_Tryll_GetAgentVariablesRequest.Name, &kTable_Tryll_GetAgentVariablesRequest },
         { kTable_Tryll_GetAgentVariablesResponse.Name, &kTable_Tryll_GetAgentVariablesResponse },
+        { kTable_Tryll_GetLingotionStatusRequest.Name, &kTable_Tryll_GetLingotionStatusRequest },
+        { kTable_Tryll_GetLingotionStatusResponse.Name, &kTable_Tryll_GetLingotionStatusResponse },
         { kTable_Tryll_GetMemoryConsumptionRequest.Name, &kTable_Tryll_GetMemoryConsumptionRequest },
         { kTable_Tryll_GetMemoryConsumptionResponse.Name, &kTable_Tryll_GetMemoryConsumptionResponse },
         { kTable_Tryll_GraphDescription.Name, &kTable_Tryll_GraphDescription },
         { kTable_Tryll_ImportDialogRequest.Name, &kTable_Tryll_ImportDialogRequest },
         { kTable_Tryll_ImportDialogResponse.Name, &kTable_Tryll_ImportDialogResponse },
+        { kTable_Tryll_ImportLingotionPackRequest.Name, &kTable_Tryll_ImportLingotionPackRequest },
+        { kTable_Tryll_ImportLingotionPackResponse.Name, &kTable_Tryll_ImportLingotionPackResponse },
         { kTable_Tryll_ImportMutableKbRequest.Name, &kTable_Tryll_ImportMutableKbRequest },
         { kTable_Tryll_ImportMutableKbResponse.Name, &kTable_Tryll_ImportMutableKbResponse },
         { kTable_Tryll_ListModelsRequest.Name, &kTable_Tryll_ListModelsRequest },
@@ -13022,6 +13549,7 @@ const FTryllLogTable* FindTable(const char* Name)
         { kTable_Tryll_NodeParams_ClassifyAttributeChoice.Name, &kTable_Tryll_NodeParams_ClassifyAttributeChoice },
         { kTable_Tryll_NodeParams_ClassifyAttributeDef.Name, &kTable_Tryll_NodeParams_ClassifyAttributeDef },
         { kTable_Tryll_NodeParams_ClassifyAttributesLLMParams.Name, &kTable_Tryll_NodeParams_ClassifyAttributesLLMParams },
+        { kTable_Tryll_NodeParams_ClassifyIntentClassThreshold.Name, &kTable_Tryll_NodeParams_ClassifyIntentClassThreshold },
         { kTable_Tryll_NodeParams_ClassifyIntentEntry.Name, &kTable_Tryll_NodeParams_ClassifyIntentEntry },
         { kTable_Tryll_NodeParams_ClassifyIntentLLMParams.Name, &kTable_Tryll_NodeParams_ClassifyIntentLLMParams },
         { kTable_Tryll_NodeParams_ClassifyIntentParams.Name, &kTable_Tryll_NodeParams_ClassifyIntentParams },
@@ -13078,6 +13606,7 @@ const FTryllLogTable* FindTable(const char* Name)
         { kTable_Tryll_TtsAudioFormatFrame.Name, &kTable_Tryll_TtsAudioFormatFrame },
         { kTable_Tryll_TtsAudioFrame.Name, &kTable_Tryll_TtsAudioFrame },
         { kTable_Tryll_TtsCapabilitiesInfo.Name, &kTable_Tryll_TtsCapabilitiesInfo },
+        { kTable_Tryll_TtsEmotionInfo.Name, &kTable_Tryll_TtsEmotionInfo },
         { kTable_Tryll_TtsInlineTagInfo.Name, &kTable_Tryll_TtsInlineTagInfo },
         { kTable_Tryll_TtsVisemeFrame.Name, &kTable_Tryll_TtsVisemeFrame },
         { kTable_Tryll_TtsVoicePresetInfo.Name, &kTable_Tryll_TtsVoicePresetInfo },

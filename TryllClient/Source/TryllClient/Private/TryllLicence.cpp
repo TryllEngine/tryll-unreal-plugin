@@ -24,6 +24,7 @@ const TCHAR* const AcceptedVersionKey = TEXT("LicenceAcceptedVersion");
 const TCHAR* const AcceptedAtKey = TEXT("LicenceAcceptedAt");
 const TCHAR* const InstallIdKey = TEXT("InstallId");
 const TCHAR* const LastInstallEventVersionKey = TEXT("LastInstallEventVersion");
+const TCHAR* const WelcomeSurveyKey = TEXT("WelcomeSurvey");
 
 bool bUseMemoryStore = false;
 TMap<FString, FString> MemoryStore;
@@ -208,6 +209,22 @@ FString FTryllLicence::GetLastInstallEventVersion()
 void FTryllLicence::SetLastInstallEventVersion(const FString& Version)
 {
 	TryllLicencePrivate::WriteValue(TryllLicencePrivate::LastInstallEventVersionKey, Version);
+}
+
+FString FTryllLicence::GetWelcomeSurvey()
+{
+	return TryllLicencePrivate::ReadValue(TryllLicencePrivate::WelcomeSurveyKey);
+}
+
+void FTryllLicence::SetWelcomeSurvey(const FString& State)
+{
+	using namespace TryllLicencePrivate;
+	if (State.IsEmpty())
+	{
+		DeleteValue(WelcomeSurveyKey);
+		return;
+	}
+	WriteValue(WelcomeSurveyKey, State);
 }
 
 FSimpleMulticastDelegate& FTryllLicence::OnChanged()

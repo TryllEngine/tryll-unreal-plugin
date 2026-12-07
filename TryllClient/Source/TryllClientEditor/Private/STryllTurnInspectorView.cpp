@@ -1447,7 +1447,11 @@ TSharedRef<SWidget> STryllTurnInspectorView::BuildIntentBody(
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.0f, 0.0f, 0.0f, 0.0f)
 			[
 				IntentChip(
-					Execution.bAccepted ? TEXT("found") : TEXT("not_found"),
+					Execution.bAccepted
+						? TEXT("found")
+						: (Execution.ExitRoute == TEXT("unsure") || Execution.Status == TEXT("unsure"))
+							? TEXT("unsure")
+							: TEXT("not_found"),
 					Execution.bAccepted)
 			]
 		];
@@ -1483,6 +1487,11 @@ TSharedRef<SWidget> STryllTurnInspectorView::BuildIntentBody(
 				{
 					Meta += TEXT(" · index ") + FString::FromInt(Execution.RecordIndex.GetValue());
 				}
+				const FString Lead = FTryllDialogLabIntent::FormatProbabilityLead(Execution);
+				if (!Lead.IsEmpty())
+				{
+					Meta += TEXT(" · ") + Lead;
+				}
 				Box->AddSlot().AutoHeight()
 				[
 					SNew(STextBlock)
@@ -1511,7 +1520,10 @@ TSharedRef<SWidget> STryllTurnInspectorView::BuildIntentBody(
 						BuildMuted(FString(TEXT("runner-up ")) + Execution.RunnerUpIntent
 							+ TEXT(" @ ") + FTryllDialogLabIntent::FormatDistance(Execution.RunnerUpDistance)
 							+ TEXT(" (margin ") + FTryllDialogLabIntent::FormatDistance(Execution.Margin)
-							+ TEXT(")"))
+							+ TEXT(")")
+							+ (Execution.RunnerUpProbability.IsSet()
+								? FString(TEXT(" · p ")) + FTryllDialogLabIntent::FormatProb(Execution.RunnerUpProbability)
+								: FString()))
 					];
 				}
 				else
@@ -1539,6 +1551,11 @@ TSharedRef<SWidget> STryllTurnInspectorView::BuildIntentBody(
 						Line += FString::Printf(TEXT(" (threshold %.2f)"), Execution.Threshold.GetValue());
 					}
 					Box->AddSlot().AutoHeight()[BuildMuted(Line)];
+					const FString Lead = FTryllDialogLabIntent::FormatProbabilityLead(Execution);
+					if (!Lead.IsEmpty())
+					{
+						Box->AddSlot().AutoHeight()[BuildMuted(Lead)];
+					}
 				}
 			}
 
@@ -1555,6 +1572,12 @@ TSharedRef<SWidget> STryllTurnInspectorView::BuildIntentBody(
 				{
 					const bool bBeyond = Execution.Threshold.IsSet() && Hit.Distance.IsSet()
 						&& Hit.Distance.GetValue() > Execution.Threshold.GetValue();
+					// LinearHead rows carry the classifier's probability next to the distance.
+					const FString ScoreText = FTryllDialogLabIntent::FormatDistance(Hit.Distance)
+						+ (Hit.Probability.IsSet()
+							? FString(TEXT("  p ")) + FTryllDialogLabIntent::FormatProb(Hit.Probability)
+							: FString());
+					const float ScoreWidth = Hit.Probability.IsSet() ? 112.0f : 60.0f;
 					Box->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 2.0f)
 					[
 						SNew(SBorder)
@@ -1575,11 +1598,10 @@ TSharedRef<SWidget> STryllTurnInspectorView::BuildIntentBody(
 								]
 								+ SHorizontalBox::Slot().AutoWidth()
 								[
-									SNew(SBox).WidthOverride(60.0f)
+									SNew(SBox).WidthOverride(ScoreWidth)
 									[
 										SNew(STextBlock)
-											.Text(FText::FromString(
-												FTryllDialogLabIntent::FormatDistance(Hit.Distance)))
+											.Text(FText::FromString(ScoreText))
 											.ColorAndOpacity(FSlateColor(
 												bBeyond ? FTryllEditorStyle::Faint : FTryllEditorStyle::Txt))
 											.Font(FCoreStyle::GetDefaultFontStyle("Regular", 8))

@@ -22,12 +22,12 @@
 
 #include <cstdint>
 
-#include "generated/CodegenFingerprint.gen.h"
+#include "CodegenFingerprint.gen.h"
 
 #include <string_view>
 namespace {
 static_assert(
-    std::string_view("b5fd85e0d11e") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
+    std::string_view("5dafbcb50908") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
     "Tryll codegen inconsistent: this file was generated against a different fingerprint than "
     "CodegenFingerprint.gen.h. You likely ran a partial codegen subcommand. "
     "Run cmake --build in tryll/ or tryll_codegen.py all.");
@@ -231,6 +231,14 @@ ExtractRequestId(const ::Tryll::Message* msg) noexcept
         return msg->body_as<::Tryll::SetAgentVoiceRequest>()->request_id();
     case ::Tryll::MessageBody_SetAgentDeliveryModeRequest:
         return msg->body_as<::Tryll::SetAgentDeliveryModeRequest>()->request_id();
+    case ::Tryll::MessageBody_ImportLingotionPackRequest:
+        return msg->body_as<::Tryll::ImportLingotionPackRequest>()->request_id();
+    case ::Tryll::MessageBody_ImportLingotionPackResponse:
+        return msg->body_as<::Tryll::ImportLingotionPackResponse>()->request_id();
+    case ::Tryll::MessageBody_GetLingotionStatusRequest:
+        return msg->body_as<::Tryll::GetLingotionStatusRequest>()->request_id();
+    case ::Tryll::MessageBody_GetLingotionStatusResponse:
+        return msg->body_as<::Tryll::GetLingotionStatusResponse>()->request_id();
     default:
         return 0;
     }

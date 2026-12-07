@@ -53,6 +53,11 @@ inline TArray<FTryllSchemaEnum> TryllSchemaEnums()
             {TEXT("User"), 2},
             {TEXT("System"), 3},
         }},
+        {TEXT("ETryllIntentMatchMode"), {
+            {TEXT("NearestExample"), 0},
+            {TEXT("LabelCentroid"), 1},
+            {TEXT("LinearHead"), 2},
+        }},
         {TEXT("ETryllKnowledgeSourceKind"), {
             {TEXT("FromFile"), 0},
             {TEXT("FromName"), 1},

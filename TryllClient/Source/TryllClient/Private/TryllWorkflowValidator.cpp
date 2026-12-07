@@ -74,6 +74,7 @@ void VisitExits(const UTryllNodeParamsBase* Params, FVisitor&& Visitor)
 	else if (const auto* ClassifyP = Cast<UTryllClassifyIntentParams>(Params))
 	{
 		Visitor(TEXT("found"),     ClassifyP->FoundExit);
+		Visitor(TEXT("unsure"),    ClassifyP->UnsureExit);
 		Visitor(TEXT("not_found"), ClassifyP->NotFoundExit);
 	}
 	else if (const auto* ClassifyLLMP = Cast<UTryllClassifyIntentLLMParams>(Params))
@@ -570,6 +571,36 @@ TArray<FTryllWorkflowIssue> FTryllWorkflowValidator::Validate(const FTryllGraphD
 				FString::Printf(
 					TEXT("Node '%s': run_inline=false is reserved but not implemented; ")
 					TEXT("enable run_inline."),
+					*Node.Name));
+		}
+	}
+
+	// ── 9b. ClassifyIntent margin and class table ───────────────────────────
+	for (const FTryllNodeDescription& Node : Graph.Nodes)
+	{
+		const auto* Classify = Cast<UTryllClassifyIntentParams>(Node.Params);
+		if (!Classify)
+			continue;
+		// LinearHead decides Unsure by the probability margins; the other modes by the distance margins.
+		const bool bHead = Classify->MatchMode == ETryllIntentMatchMode::LinearHead;
+		bool bMarginSet = bHead ? Classify->ProbabilityMargin > 0.f : Classify->Margin > 0.f;
+		for (const FTryllClassifyIntentClassThreshold& Entry : Classify->ClassThresholds)
+		{
+			if (bHead ? Entry.ProbabilityMargin > 0.f : Entry.Margin > 0.f)
+				bMarginSet = true;
+		}
+		if (bMarginSet && Classify->UnsureExit.IsEmpty())
+		{
+			AddIssue(FTryllWorkflowIssue::ESeverity::Warning,
+				FString::Printf(
+					TEXT("Node '%s': a margin is set but unsure_exit is empty, so a near-tie ends the turn."),
+					*Node.Name));
+		}
+		if (Classify->bPerClassThresholds && Classify->ClassField.IsEmpty())
+		{
+			AddIssue(FTryllWorkflowIssue::ESeverity::Error,
+				FString::Printf(
+					TEXT("Node '%s': per_class_thresholds is on but class_field is empty."),
 					*Node.Name));
 		}
 	}

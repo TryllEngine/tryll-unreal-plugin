@@ -360,7 +360,9 @@ namespace
 		}
 		if (Kind == FTryllDialogLabChecks::KindIntentUnavailable)
 		{
-			return Row.Kind == FTryllDialogLabChecks::KindIntentIs || Row.Kind == FTryllDialogLabChecks::KindIntentNotFound;
+			return Row.Kind == FTryllDialogLabChecks::KindIntentIs
+				|| Row.Kind == FTryllDialogLabChecks::KindIntentNotFound
+				|| Row.Kind == FTryllDialogLabChecks::KindIntentUnsure;
 		}
 		if (Kind == FTryllDialogLabChecks::KindAttributeUnavailable)
 		{

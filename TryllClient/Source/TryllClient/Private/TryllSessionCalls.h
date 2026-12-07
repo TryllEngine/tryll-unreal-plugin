@@ -89,6 +89,19 @@ public:
 		TFunction<void(const FString&, bool)> LocalComplete,
 		TFunction<void(const FString&)> LocalError);
 
+	/** Editor only. Import a .lingotion pack (a path on the server's machine). */
+	static void ImportLingotionPack(
+		FTryllConnection* Connection,
+		const void* Owner,
+		const FString& PackPath,
+		TFunction<void(const TArray<FString>& AddedModels, const FTryllError& Error)> OnComplete);
+
+	/** Editor only. Lingotion availability and licence status. */
+	static void GetLingotionStatus(
+		FTryllConnection* Connection,
+		const void* Owner,
+		TFunction<void(const FTryllLingotionStatus& Status, const FTryllError& Error)> OnComplete);
+
 	static void CreateStringStorage(
 		FTryllConnection* Connection,
 		const void* Owner,

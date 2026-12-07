@@ -90,6 +90,17 @@ namespace
 	{
 		Execution.StorageName   = ReadStringField(Parameters, TEXT("embedded_string_storage"));
 		Execution.MetadataField = ReadStringField(Parameters, TEXT("metadata_field"));
+		Execution.Status        = ReadStringField(Classification, TEXT("status"));
+		Execution.MatchMode     = ReadStringField(Classification, TEXT("match_mode"));
+		if (Execution.MatchMode.IsEmpty())
+			Execution.MatchMode = ReadStringField(Parameters, TEXT("match_mode"));
+		if (const TSharedPtr<FJsonObject> Policy = ChildObject(Classification, TEXT("policy")))
+		{
+			Execution.PolicyClass = ReadStringField(Policy, TEXT("class"));
+			Execution.ProbabilityMargin = ReadDouble(ChildField(Policy, TEXT("probability_margin")));
+		}
+		if (!Execution.ProbabilityMargin.IsSet())
+			Execution.ProbabilityMargin = ReadDouble(ChildField(Parameters, TEXT("probability_margin")));
 
 		if (const TSharedPtr<FJsonObject> Winner = ChildObject(Classification, TEXT("winner")))
 		{
@@ -97,6 +108,7 @@ namespace
 			Execution.RecordId   = ReadStringField(Winner, TEXT("id"));
 			Execution.RecordText = ReadStringField(Winner, TEXT("text"));
 			Execution.Distance   = ReadDouble(ChildField(Winner, TEXT("distance")));
+			Execution.Probability = ReadDouble(ChildField(Winner, TEXT("probability")));
 			const TSharedPtr<FJsonValue> Index = ChildField(Winner, TEXT("index"));
 			if (Index.IsValid() && Index->Type == EJson::Number)
 			{
@@ -109,6 +121,7 @@ namespace
 			Execution.RunnerUpIntent   = ReadStringField(Runner, TEXT("intent"));
 			Execution.RunnerUpDistance = ReadDouble(ChildField(Runner, TEXT("distance")));
 			Execution.Margin           = ReadDouble(ChildField(Runner, TEXT("margin")));
+			Execution.RunnerUpProbability = ReadDouble(ChildField(Runner, TEXT("probability")));
 		}
 
 		for (const TSharedPtr<FJsonValue>& Row : ChildArray(Classification, TEXT("topk")))
@@ -126,6 +139,7 @@ namespace
 			}
 			Candidate.Intent   = ReadStringField(Object, TEXT("intent"));
 			Candidate.Distance = ReadDouble(ChildField(Object, TEXT("distance")));
+			Candidate.Probability = ReadDouble(ChildField(Object, TEXT("probability")));
 			Execution.Topk.Add(MoveTemp(Candidate));
 		}
 
@@ -139,6 +153,11 @@ namespace
 		if (!Execution.Distance.IsSet() && Execution.Topk.Num() > 0)
 		{
 			Execution.Distance = Execution.Topk[0].Distance;
+		}
+		// Unsure and not_found carry no winner: the best label is topk[0].
+		if (!Execution.Probability.IsSet() && Execution.Topk.Num() > 0)
+		{
+			Execution.Probability = Execution.Topk[0].Probability;
 		}
 	}
 
@@ -321,6 +340,17 @@ FString FTryllDialogLabIntent::FormatHeader(const TArray<FTryllIntentExecution>&
 				? ResolveLabel(Execution) : Execution.Intent;
 			return Label.IsEmpty() ? FString(TEXT("found")) : Label + TEXT(" · found");
 		}
+		if (Execution.ExitRoute == TEXT("unsure") || Execution.Status == TEXT("unsure"))
+		{
+			const FString Reason = Execution.NotFoundReason.IsEmpty()
+				? FString(TEXT("below_margin")) : Execution.NotFoundReason;
+			FString Text = FString(TEXT("unsure · ")) + Reason;
+			if (!Execution.PolicyClass.IsEmpty())
+				Text += FString(TEXT(" · ")) + Execution.PolicyClass;
+			if (!Execution.MatchMode.IsEmpty())
+				Text += FString(TEXT(" · ")) + Execution.MatchMode;
+			return Text;
+		}
 		if (!Execution.NotFoundReason.IsEmpty())
 		{
 			return FString(TEXT("not_found · ")) + Execution.NotFoundReason;
@@ -387,6 +417,39 @@ FString FTryllDialogLabIntent::FormatEmbedSubHeader(const FTryllIntentExecution&
 	Out += Execution.Threshold.IsSet()
 		? FString::Printf(TEXT("%.2f"), Execution.Threshold.GetValue())
 		: FString(TEXT("—"));
+	if (!Execution.MatchMode.IsEmpty())
+	{
+		Out += TEXT(" · ");
+		Out += Execution.MatchMode;
+	}
+	if (!Execution.PolicyClass.IsEmpty())
+	{
+		Out += TEXT(" · class ");
+		Out += Execution.PolicyClass;
+	}
+	if (Execution.ProbabilityMargin.IsSet())
+	{
+		Out += FString::Printf(TEXT(" · p-margin %.2f"), Execution.ProbabilityMargin.GetValue());
+	}
+	return Out;
+}
+
+FString FTryllDialogLabIntent::FormatProbabilityLead(const FTryllIntentExecution& Execution)
+{
+	if (!Execution.Probability.IsSet())
+	{
+		return FString();
+	}
+	FString Out = FString(TEXT("p ")) + FormatProb(Execution.Probability);
+	if (Execution.RunnerUpProbability.IsSet())
+	{
+		Out += TEXT(" · lead ");
+		Out += FormatProb(Execution.Probability.GetValue() - Execution.RunnerUpProbability.GetValue());
+	}
+	if (Execution.ProbabilityMargin.IsSet())
+	{
+		Out += FString::Printf(TEXT(" (needs %.2f)"), Execution.ProbabilityMargin.GetValue());
+	}
 	return Out;
 }
 

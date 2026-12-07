@@ -49,6 +49,29 @@ TArray<FString> SplitVersions(const FString& SentVersions)
 	return Versions;
 }
 
+using FCondensedWriter = TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>;
+
+/** api_key, event, distinct_id, timestamp, then opens "properties" with $process_person_profile false. */
+void WriteEnvelopeStart(const TSharedRef<FCondensedWriter>& Writer, const TCHAR* Event, const FString& DistinctId,
+	const FDateTime& UtcNow)
+{
+	Writer->WriteObjectStart();
+	Writer->WriteValue(TEXT("api_key"), FString(FTryllInstallEvent::ProjectKey));
+	Writer->WriteValue(TEXT("event"), FString(Event));
+	Writer->WriteValue(TEXT("distinct_id"), DistinctId);
+	Writer->WriteValue(TEXT("timestamp"), UtcNow.ToIso8601());
+	Writer->WriteObjectStart(TEXT("properties"));
+	Writer->WriteValue(TEXT("$process_person_profile"), false);
+}
+
+/** Closes "properties" and the body. */
+void WriteEnvelopeEnd(const TSharedRef<FCondensedWriter>& Writer)
+{
+	Writer->WriteObjectEnd();
+	Writer->WriteObjectEnd();
+	Writer->Close();
+}
+
 void Post(const FString& Body)
 {
 	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
@@ -63,6 +86,7 @@ void Post(const FString& Body)
 } // namespace TryllInstallEventPrivate
 
 const TCHAR* const FTryllInstallEvent::EventName = TEXT("tryll.server.install");
+const TCHAR* const FTryllInstallEvent::SurveyEventName = TEXT("tryll.welcome.survey");
 // Same PostHog project and write-only ingest key as the server's sink
 // (tryll/data/server-config.json). An ingest key can only add events.
 const TCHAR* const FTryllInstallEvent::Endpoint = TEXT("https://eu.i.posthog.com/capture/");
@@ -73,16 +97,11 @@ TFunction<void(const FString& Body)> FTryllInstallEvent::DebugSenderForTests;
 FString FTryllInstallEvent::BuildBody(const FInfo& Info, const FString& DistinctId, const FString& EngineVersion,
 	const FDateTime& UtcNow)
 {
+	using namespace TryllInstallEventPrivate;
 	FString Body;
-	const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer =
+	const TSharedRef<FCondensedWriter> Writer =
 		TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Body);
-	Writer->WriteObjectStart();
-	Writer->WriteValue(TEXT("api_key"), FString(ProjectKey));
-	Writer->WriteValue(TEXT("event"), FString(EventName));
-	Writer->WriteValue(TEXT("distinct_id"), DistinctId);
-	Writer->WriteValue(TEXT("timestamp"), UtcNow.ToIso8601());
-	Writer->WriteObjectStart(TEXT("properties"));
-	Writer->WriteValue(TEXT("$process_person_profile"), false);
+	WriteEnvelopeStart(Writer, EventName, DistinctId, UtcNow);
 	Writer->WriteValue(TEXT("result"), Info.Result);
 	Writer->WriteValue(TEXT("version"), Info.Version);
 	Writer->WriteValue(TEXT("variant"), Info.Variant);
@@ -91,11 +110,40 @@ FString FTryllInstallEvent::BuildBody(const FInfo& Info, const FString& Distinct
 	Writer->WriteValue(TEXT("engine"), FString(TEXT("unreal")));
 	Writer->WriteValue(TEXT("engine_version"), EngineVersion);
 	Writer->WriteValue(TEXT("bytes"), Info.Bytes);
-	Writer->WriteRawJSONValue(TEXT("duration_s"), TryllInstallEventPrivate::FormatSeconds(Info.Seconds));
-	Writer->WriteObjectEnd();
-	Writer->WriteObjectEnd();
-	Writer->Close();
+	Writer->WriteRawJSONValue(TEXT("duration_s"), FormatSeconds(Info.Seconds));
+	WriteEnvelopeEnd(Writer);
 	return Body;
+}
+
+FString FTryllInstallEvent::BuildSurveyBody(const FString& SourceId, const FString& DistinctId,
+	const FString& PluginVersion, const FString& EngineVersion, const FDateTime& UtcNow)
+{
+	using namespace TryllInstallEventPrivate;
+	FString Body;
+	const TSharedRef<FCondensedWriter> Writer =
+		TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Body);
+	WriteEnvelopeStart(Writer, SurveyEventName, DistinctId, UtcNow);
+	Writer->WriteValue(TEXT("source"), SourceId);
+	Writer->WriteValue(TEXT("plugin_version"), PluginVersion);
+	Writer->WriteValue(TEXT("engine"), FString(TEXT("unreal")));
+	Writer->WriteValue(TEXT("engine_version"), EngineVersion);
+	WriteEnvelopeEnd(Writer);
+	return Body;
+}
+
+FString FTryllInstallEvent::CurrentEngineVersion()
+{
+	return FEngineVersion::Current().ToString(EVersionComponent::Patch);
+}
+
+void FTryllInstallEvent::Send(const FString& Body)
+{
+	if (DebugSenderForTests)
+	{
+		DebugSenderForTests(Body);
+		return;
+	}
+	TryllInstallEventPrivate::Post(Body);
 }
 
 bool FTryllInstallEvent::IsDue(bool bLicenceAccepted, const FString& PluginVersion, const FString& SentVersions)
@@ -151,14 +199,7 @@ void FTryllInstallEvent::SendIfDue()
 	}
 	// Recorded before the send: one try per version, never a retry loop.
 	FTryllLicence::SetLastInstallEventVersion(AddSentVersion(SentVersions, Info.Version));
-	const FString Body = BuildBody(Info, FTryllLicence::GetInstallId(),
-		FEngineVersion::Current().ToString(EVersionComponent::Patch), FDateTime::UtcNow());
-	if (DebugSenderForTests)
-	{
-		DebugSenderForTests(Body);
-		return;
-	}
-	TryllInstallEventPrivate::Post(Body);
+	Send(BuildBody(Info, FTryllLicence::GetInstallId(), CurrentEngineVersion(), FDateTime::UtcNow()));
 }
 
 void FTryllInstallEvent::Register()

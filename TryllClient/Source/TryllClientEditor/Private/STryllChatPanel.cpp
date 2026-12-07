@@ -56,6 +56,9 @@
 #include "Selection.h"
 
 #include "AudioCaptureCore.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "UObject/StrongObjectPtr.h"
 #include "TryllVoiceInput.h"
 #include "Framework/Application/SlateApplication.h"
 #include "InputCoreTypes.h"
@@ -1512,6 +1515,7 @@ FReply STryllChatPanel::OnStopClicked()
 	{
 		ChatAgent->Cancel(ETryllCancelMode::StopAndKeep);
 	}
+	StopChatTts();  // Stop also silences speech already queued for playback.
 	return FReply::Handled();
 }
 
@@ -1613,6 +1617,7 @@ void STryllChatPanel::Stop(const bool bRefreshUi)
 	ModelGuard.Reset(); // unsubscribes from EditorSubsystem's delegates, which we're about to release
 
 	DetachPreviewFromSelected();
+	StopChatTts();
 
 	if (EditorSubsystem)
 	{
@@ -1786,6 +1791,19 @@ void STryllChatPanel::OnModelsReady(bool bSuccess, FString Error)
 				P->RebuildChatScroll();
 			});
 
+			Agent->SetOnTtsAudioFormat([WeakSelf, Gen](const FString& /*NodeName*/, uint32 SampleRate, uint16 Channels, uint16 BitsPerSample)
+			{
+				TSharedPtr<STryllChatPanel> P = WeakSelf.Pin();
+				if (!P.IsValid() || P->RunGeneration != Gen) return;
+				P->StartChatTts(SampleRate, Channels, BitsPerSample);
+			});
+			Agent->SetOnTtsAudio([WeakSelf, Gen](const FString& /*NodeName*/, TArrayView<const int16> Pcm)
+			{
+				TSharedPtr<STryllChatPanel> P = WeakSelf.Pin();
+				if (!P.IsValid() || P->RunGeneration != Gen) return;
+				P->QueueChatTts(Pcm);
+			});
+
 			Agent->SetOnTurnComplete([WeakSelf, Gen](ETryllTurnStatus TurnStatus, const FString& DebugInfo, int32 TokensGenerated)
 			{
 				TSharedPtr<STryllChatPanel> P = WeakSelf.Pin();
@@ -1853,6 +1871,53 @@ void STryllChatPanel::OnModelsReady(bool bSuccess, FString Error)
 		ETryllKvCacheInitialization::AllocateOnly,
 		ETryllWorkload::Interactive,
 		Voice);
+}
+
+void STryllChatPanel::StartChatTts(uint32 SampleRate, uint16 Channels, uint16 BitsPerSample)
+{
+	if (Channels != 1 || BitsPerSample != 16 || SampleRate == 0 || !GEditor)
+	{
+		UE_LOG(LogTryllEditor, Warning,
+			TEXT("Tryll Chat: unsupported TTS audio format (%u Hz, %u channel(s), %u bit); not played."),
+			SampleRate, Channels, BitsPerSample);
+		return;
+	}
+	// One format announcement per turn. A new turn at the same rate keeps queueing
+	// onto the wave that is still playing, so its audio follows what is left of the
+	// previous turn instead of cutting it off.
+	UAudioComponent* Preview = GEditor->GetPreviewAudioComponent();
+	if (ChatTtsWave.IsValid() && ChatTtsSampleRate == SampleRate && Preview && Preview->IsPlaying())
+	{
+		return;
+	}
+	USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>();
+	Wave->SetSampleRate(SampleRate);
+	Wave->NumChannels = 1;
+	Wave->Duration = INDEFINITELY_LOOPING_DURATION;
+	Wave->SoundGroup = SOUNDGROUP_Voice;
+	Wave->bLooping = false;
+	ChatTtsWave.Reset(Wave);
+	ChatTtsSampleRate = SampleRate;
+	GEditor->PlayPreviewSound(Wave);
+}
+
+void STryllChatPanel::QueueChatTts(TArrayView<const int16> Pcm)
+{
+	if (!ChatTtsWave.IsValid() || Pcm.Num() == 0)
+	{
+		return;
+	}
+	ChatTtsWave->QueueAudio(reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * sizeof(int16));
+}
+
+void STryllChatPanel::StopChatTts()
+{
+	if (ChatTtsWave.IsValid() && GEditor)
+	{
+		GEditor->ResetPreviewAudioComponent();
+	}
+	ChatTtsWave.Reset();
+	ChatTtsSampleRate = 0;
 }
 
 void STryllChatPanel::RequestChatVoice(const FTryllVoiceInputConfig& Config, uint64 Gen)

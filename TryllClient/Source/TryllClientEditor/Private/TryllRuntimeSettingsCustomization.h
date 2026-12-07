@@ -40,6 +40,9 @@ private:
 	/** Error row + Move action when StorageDataFolder resolves under Content/. */
 	void CustomizeStorageRow(IDetailLayoutBuilder& DetailBuilder);
 
+	/** Lingotion section: Folder with a folder picker, its help text, then Licence Key. */
+	void CustomizeLingotionRows(IDetailLayoutBuilder& DetailBuilder);
+
 	/** Rebuild Options from the registered models; called when the combo opens. */
 	void RebuildLocaleOptions();
 

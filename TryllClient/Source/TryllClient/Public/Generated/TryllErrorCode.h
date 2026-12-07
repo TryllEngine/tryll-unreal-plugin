@@ -15,7 +15,7 @@
 
 namespace {
 static_assert(
-    std::string_view("b5fd85e0d11e") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
+    std::string_view("5dafbcb50908") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
     "Tryll codegen inconsistent: this file was generated against a different fingerprint than "
     "CodegenFingerprint.gen.h. You likely ran a partial codegen subcommand. "
     "Run cmake --build in tryll/ or tryll_codegen.py all.");
@@ -176,6 +176,19 @@ enum class ETryllErrorCode : int32
 	 *  ships every model with the game and rejects both requests.
 	 */
 	ModelManagementDisabled = 6009,
+	/** Lingotion voices are not available on this server: the project set no
+	 *  Lingotion folder, the server was built without Lingotion, or
+	 *  thespeon.dll failed to load. The message says which.
+	 */
+	LingotionUnavailable = 6010,
+	/** Lingotion's library refused an import or delete (for example a damaged
+	 *  or outdated .lingotion pack, or a file conflict). The message is its reason.
+	 */
+	LingotionOperationFailed = 6011,
+	/** The model is in use by an agent, so it cannot be deleted. Destroy the
+	 *  agents that use it first.
+	 */
+	ModelInUse = 6012,
 	/** Requested StringStorage name is empty, malformed, or not found on destroy. */
 	InvalidStringStorageName = 7001,
 	/** StringStorage with this name is already registered for the session. */

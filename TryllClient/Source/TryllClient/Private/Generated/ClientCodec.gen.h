@@ -26,7 +26,7 @@
 #include <string_view>
 namespace {
 static_assert(
-    std::string_view("b5fd85e0d11e") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
+    std::string_view("5dafbcb50908") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
     "Tryll codegen inconsistent: this file was generated against a different fingerprint than "
     "CodegenFingerprint.gen.h. You likely ran a partial codegen subcommand. "
     "Run cmake --build in tryll/ or tryll_codegen.py all.");
@@ -64,7 +64,7 @@ TArray<uint8> WrapMessage(
 
 /// Build a CreateSessionRequest FlatBuffers payload.
 [[nodiscard]] TArray<uint8>
-BuildCreateSessionRequest(uint64 request_id, const FString& game_name, const FString& locale, const ::Tryll::SessionModelConfigT& model_config);
+BuildCreateSessionRequest(uint64 request_id, const FString& game_name, const FString& locale, const ::Tryll::SessionModelConfigT& model_config, const FString& client_runtime, const FString& client_platform);
 
 /// Build a SendMessageRequest FlatBuffers payload.
 [[nodiscard]] TArray<uint8>
@@ -237,6 +237,14 @@ BuildSetAgentVoiceRequest(uint64 request_id, uint64 agent_id, const ::Tryll::Voi
 /// Build a SetAgentDeliveryModeRequest FlatBuffers payload.
 [[nodiscard]] TArray<uint8>
 BuildSetAgentDeliveryModeRequest(uint64 request_id, uint64 agent_id, const FString& mode, float intensity);
+
+/// Build a ImportLingotionPackRequest FlatBuffers payload.
+[[nodiscard]] TArray<uint8>
+BuildImportLingotionPackRequest(uint64 request_id, const FString& pack_path);
+
+/// Build a GetLingotionStatusRequest FlatBuffers payload.
+[[nodiscard]] TArray<uint8>
+BuildGetLingotionStatusRequest(uint64 request_id);
 
 
 } // namespace Tryll::Client

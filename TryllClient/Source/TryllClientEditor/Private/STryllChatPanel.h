@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
+#include "UObject/StrongObjectPtr.h"
 #include "TryllEditorStatus.h"
 #include "TryllVoiceInput.h"
 #include "TryllChatTurnState.h"
@@ -219,6 +220,15 @@ private:
 
 	TSharedPtr<FTryllAgent> ChatAgent;
 	bool                    bTurnInFlight = false;
+
+	/** Plays the chat agent's speech through the editor's preview audio. The chat
+	 *  agent is the panel's own, not the scene component's, so no Tryll Speaker on an
+	 *  actor receives its audio; without this Chat was silent for every voice. */
+	TStrongObjectPtr<class USoundWaveProcedural> ChatTtsWave;
+	uint32 ChatTtsSampleRate = 0;
+	void StartChatTts(uint32 SampleRate, uint16 Channels, uint16 BitsPerSample);
+	void QueueChatTts(TArrayView<const int16> Pcm);
+	void StopChatTts();
 
 	TSharedPtr<FTryllModelDownloadGuard> ModelGuard;
 

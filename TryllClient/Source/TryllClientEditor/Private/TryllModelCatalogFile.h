@@ -11,7 +11,7 @@
  * Reads the bundled server catalog
  * (<Plugin>/Binaries/ThirdParty/TryllServer/<Variant>/data/models.json) plus
  * the optional project catalog from Project Settings, and optional user
- * drop-ins under data/models.d/*.json, so editor UI can answer
+ * drop-ins (any .json file under data/models.d/), so editor UI can answer
  * catalog questions with no server running and nothing registered yet.
  *
  * Merge rules match the server: base/earlier wins on duplicate model names; a
@@ -60,6 +60,25 @@ public:
 	static const FTryllTtsCapabilities* FindTtsCapabilities(const FString& ModelName);
 
 	/**
+	 * What every Lingotion voice accepts: speed, loudness, a per-call language, one
+	 * speaker and Lingotion's 33 emotions (no guides). The offline fallback; a voice
+	 * the Model Manager has listed uses the server's capabilities instead.
+	 */
+	static const FTryllTtsCapabilities& LingotionTtsCapabilities();
+
+	/** Lingotion's 33 emotions, the set every voice ships with so far, in Lingotion's order. */
+	static const TArray<FString>& LingotionEmotionNames();
+
+	/**
+	 * Keep the server's capabilities of each Lingotion voice in Models (its own
+	 * emotion list, with guides) for this editor session, so FindTtsCapabilities
+	 * returns them instead of the fixed fallback. Lingotion voices are in no catalog
+	 * file; other models keep coming from the catalog. Entries without emotions (an
+	 * older server) are ignored.
+	 */
+	static void RememberLiveCapabilities(const TArray<FTryllModelInfo>& Models);
+
+	/**
 	 * Catalog licence_url of the Engine variant of a model, else of its first variant
 	 * that declares one. Empty when the catalog is unavailable or the model declares
 	 * none (typical for user-catalog entries). ListModels does not carry licences.
@@ -77,6 +96,8 @@ private:
 	// Keyed by LicenceKey(Name, Engine), plus LicenceKey(Name, "") for the first
 	// variant that declares one - the fallback when the engine has no entry.
 	static TMap<FString, FString> LicenceUrls;
+	// Server capabilities of listed Lingotion voices (RememberLiveCapabilities).
+	static TMap<FString, FTryllTtsCapabilities> LiveLingotionCaps;
 	static int32                   TotalModels;
 	static bool                    bParsed;
 };

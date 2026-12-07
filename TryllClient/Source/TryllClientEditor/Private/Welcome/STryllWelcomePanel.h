@@ -14,10 +14,13 @@ class SVerticalBox;
 /**
  * First-run tab: licence acceptance (the licence includes telemetry, which is
  * always on), the bundled server, and community links. Two setup steps:
- * 1 Licence, 2 Server. Opens on its own at startup (FTryllWelcomeStartup), when
+ * 1 Licence, 2 Server. After them, once the licence is accepted, an optional
+ * one-question survey card (FTryllWelcomeSurvey) that is not a step and never
+ * blocks the setup. Opens on its own at startup (FTryllWelcomeStartup), when
  * the licence gate blocks a server start (UTryllEditorSubsystem), and from
- * Window > Tryll > Tryll Welcome. The Unreal port of Unity's TryllWelcomeWindow,
- * without its download step: the server comes inside the plugin zip.
+ * Window > Tryll > Tryll Welcome. The Unreal port of Unity's TryllWelcomeWindow.
+ * On Windows the server comes inside the plugin zip; a source-only Mac plugin
+ * downloads it here (FTryllServerInstaller) when its pin names a Mac build.
  *
  * Follows docs/dev/editor-window-checklist.md: theme roles only, copy from
  * FTryllEditorUiContract, ASCII status markers, and a debug surface for
@@ -79,18 +82,41 @@ public:
 	void DebugOpenLocalLicenceForTests() { OnOpenLocalLicence(); }
 	void DebugOpenTelemetryForTests() { OnOpenTelemetry(); }
 
+	// Survey card (FTryllWelcomeSurvey): after the setup steps, not a numbered step.
+	bool DebugSurveyVisibleForTests() const { return bSurveyShown; }
+	bool DebugSurveyThanksVisibleForTests() const { return bSurveyThanksShown; }
+	int32 DebugSurveyOptionCountForTests() const { return SurveyOptionCount; }
+	/**
+	 * Whether Send is enabled (false when the card is hidden). The button's own IsEnabled() is a
+	 * cached Slate attribute that refreshes only on a UI tick, which headless tests do not run,
+	 * so this reads the rule the button is bound to.
+	 */
+	bool DebugSurveySendEnabledForTests() const { return SurveySendButton.IsValid() && CanSendSurvey(); }
+	/** Pick a radio option as a click would. */
+	void DebugChooseSurveySourceForTests(const FString& Id) { SurveyChoice = Id; }
+	void DebugSendSurveyForTests() { OnSurveySend(); }
+	void DebugSkipSurveyForTests() { OnSurveySkip(); }
+
 private:
 	struct FState
 	{
 		bool bAccepted = false;
 		bool bHasLicenceFile = false;
 		EServerCard Server = EServerCard::AfterLicence;
+		/** Mac server download progress or error (FTryllServerInstaller); empty elsewhere. */
+		FString Install;
+		/** FTryllWelcomeSurvey::GetState(): answered, skipped or empty. */
+		FString Survey;
 
 		bool operator==(const FState& Other) const
 		{
-			return bAccepted == Other.bAccepted && bHasLicenceFile == Other.bHasLicenceFile && Server == Other.Server;
+			return bAccepted == Other.bAccepted && bHasLicenceFile == Other.bHasLicenceFile && Server == Other.Server
+				&& Install == Other.Install && Survey == Other.Survey;
 		}
 	};
+
+	/** Mac: replaces OutStatus and returns the download row when the plugin pins a server for this host. */
+	TSharedPtr<SWidget> BuildServerDownload(FString& OutStatus, FLinearColor& OutColor);
 
 	FState ReadState() const;
 	bool IsServerExeFound() const;
@@ -104,6 +130,8 @@ private:
 	TSharedRef<SWidget> BuildSetupHeader();
 	TSharedRef<SWidget> BuildLicenceStep();
 	TSharedRef<SWidget> BuildServerStep();
+	/** The survey card, the thanks line after Send, or nothing. */
+	TSharedPtr<SWidget> BuildSurvey();
 	TSharedRef<SWidget> BuildCommunity();
 	TSharedRef<SWidget> BuildFooter();
 	/** "Read the licence" and "Open local copy" (only with a LICENSE.md) and "Telemetry", as links or buttons. */
@@ -113,6 +141,10 @@ private:
 	void OnReadLicence();
 	void OnOpenLocalLicence();
 	void OnOpenTelemetry();
+	/** Send is enabled only once a known option is chosen. */
+	bool CanSendSurvey() const;
+	void OnSurveySend();
+	void OnSurveySkip();
 	void HandleHostColorsRefreshed();
 
 	FState State;
@@ -122,6 +154,12 @@ private:
 	TSharedPtr<SVerticalBox> BodyBox;
 	FDelegateHandle LicenceChangedHandle;
 	FDelegateHandle HostColorsHandle;
+
+	/** The chosen survey source id; empty until a radio option is picked. Not stored. */
+	FString SurveyChoice;
+	/** Set by Send: the thanks line shows for the rest of this tab's life. */
+	bool bSurveyThanks = false;
+	TSharedPtr<SWidget> SurveySendButton;
 
 	// What the last RebuildBody showed, for the debug surface.
 	FString SetupProgressText;
@@ -133,4 +171,7 @@ private:
 	bool bTelemetryShown = false;
 	bool bLogoShown = false;
 	int32 CommunityLinkCount = 0;
+	bool bSurveyShown = false;
+	bool bSurveyThanksShown = false;
+	int32 SurveyOptionCount = 0;
 };

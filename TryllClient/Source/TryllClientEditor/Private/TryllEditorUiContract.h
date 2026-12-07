@@ -117,6 +117,24 @@ struct TRYLLCLIENTEDITOR_API FTryllEditorUiContract
 	static const TCHAR* WelcomeCommunityHeader;
 	static const TCHAR* WelcomeShowAtStartup;
 	static const TCHAR* WelcomeOpenHelp;
+	// Welcome survey card (FTryllWelcomeSurvey): one optional question.
+	static const TCHAR* WelcomeSurveyHeader;
+	static const TCHAR* WelcomeSurveyQuestion;
+	static const TCHAR* WelcomeSurveyNote;
+	static const TCHAR* WelcomeSurveySend;
+	static const TCHAR* WelcomeSurveySkip;
+	static const TCHAR* WelcomeSurveyThanks;
+	static const TCHAR* WelcomeSurveySourceEmail;
+	static const TCHAR* WelcomeSurveySourceSearchEngine;
+	static const TCHAR* WelcomeSurveySourceAiAssistant;
+	static const TCHAR* WelcomeSurveySourceReddit;
+	static const TCHAR* WelcomeSurveySourceLinkedin;
+	static const TCHAR* WelcomeSurveySourceYoutube;
+	static const TCHAR* WelcomeSurveySourceDiscord;
+	static const TCHAR* WelcomeSurveySourceColleague;
+	static const TCHAR* WelcomeSurveySourceEvent;
+	static const TCHAR* WelcomeSurveySourceTryllColony;
+	static const TCHAR* WelcomeSurveySourceOther;
 	static const TCHAR* HelpTitle;
 	static const TCHAR* HelpIntro;
 	static const TCHAR* HelpAboutHeader;

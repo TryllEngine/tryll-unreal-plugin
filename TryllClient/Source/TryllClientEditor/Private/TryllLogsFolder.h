@@ -8,7 +8,8 @@
 
 /**
  * Window > Tryll > Open Tryll Logs Folder: opens the folder where the editor's server
- * writes its logs and crash dumps, %LOCALAPPDATA%\Tryll\projects\<key>\logs.
+ * writes its logs and crash dumps, %LOCALAPPDATA%\Tryll\projects\<key>\logs
+ * (Mac: ~/Library/Application Support/Tryll/projects/<key>/logs).
  *
  * The key is recomputed here rather than asked of the server, because the server is
  * usually gone when someone needs its crash dump. It must match
@@ -25,12 +26,13 @@ namespace TryllLogsFolder
 	/** The Client Dev logs folder of this Unreal project. */
 	[[nodiscard]] TRYLLCLIENTEDITOR_API FString LogsDirectory();
 
-	/** %LOCALAPPDATA%\Tryll\projects */
+	/** %LOCALAPPDATA%\Tryll\projects (Mac: ~/Library/Application Support/Tryll/projects) */
 	[[nodiscard]] TRYLLCLIENTEDITOR_API FString ProjectsDirectory();
 
 	/**
 	 * Absolute, '/' separators, no trailing separator, ASCII case folded: what the
-	 * server's CanonicalProjectDir produces for an ordinary Windows path.
+	 * server's CanonicalProjectDir produces for an ordinary Windows path. On Mac
+	 * symlinks are resolved first, as the server's weakly_canonical does.
 	 */
 	[[nodiscard]] TRYLLCLIENTEDITOR_API FString CanonicalProjectDir(const FString& Dir);
 

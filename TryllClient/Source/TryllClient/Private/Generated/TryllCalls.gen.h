@@ -36,7 +36,7 @@ TRYLLCLIENT_API void SetInferenceThrottle(
 
 TRYLLCLIENT_API void CreateSession(
 	FTryllConnection& Conn,
-	const void* Owner, const FString& game_name, const FString& locale, const ::Tryll::SessionModelConfigT& model_config, TUniqueFunction<void(TUniquePtr<::Tryll::CreateSessionResponseT>, const FTryllError&)> Done,
+	const void* Owner, const FString& game_name, const FString& locale, const ::Tryll::SessionModelConfigT& model_config, const FString& client_runtime, const FString& client_platform, TUniqueFunction<void(TUniquePtr<::Tryll::CreateSessionResponseT>, const FTryllError&)> Done,
 	FTryllCallNote Note = {});
 
 
@@ -413,6 +413,22 @@ TRYLLCLIENT_API void SetAgentVoice(
 TRYLLCLIENT_API void SetAgentDeliveryMode(
 	FTryllConnection& Conn,
 	const void* Owner, uint64 agent_id, const FString& mode, float intensity, TUniqueFunction<void(const FTryllError&)> Done,
+	FTryllCallNote Note = {});
+
+
+/// ImportLingotionPack.
+
+TRYLLCLIENT_API void ImportLingotionPack(
+	FTryllConnection& Conn,
+	const void* Owner, const FString& pack_path, TUniqueFunction<void(TUniquePtr<::Tryll::ImportLingotionPackResponseT>, const FTryllError&)> Done,
+	FTryllCallNote Note = {});
+
+
+/// GetLingotionStatus.
+
+TRYLLCLIENT_API void GetLingotionStatus(
+	FTryllConnection& Conn,
+	const void* Owner, TUniqueFunction<void(TUniquePtr<::Tryll::GetLingotionStatusResponseT>, const FTryllError&)> Done,
 	FTryllCallNote Note = {});
 
 } // namespace Tryll::Client::Calls

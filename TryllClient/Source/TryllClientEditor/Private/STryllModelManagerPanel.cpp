@@ -50,6 +50,7 @@
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Misc/Paths.h"
 #include "Misc/MessageDialog.h"
+#include "IDesktopPlatform.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 
@@ -204,7 +205,7 @@ void STryllModelManagerPanel::Construct(const FArguments& InArgs)
 	StatusFilter.Add(ETryllModelStatus::Incomplete);
 	StatusFilter.Add(ETryllModelStatus::Absent);
 	for (const TCHAR* T : { TEXT("language"), TEXT("embedding"), TEXT("stt"), TEXT("tts"), TEXT("vad") }) TypeFilter.Add(T);
-	for (const TCHAR* E : { TEXT("llama-cpp"), TEXT("sherpa-onnx"), TEXT("onnx-runtime") }) EngineFilter.Add(E);
+	for (const TCHAR* E : { TEXT("llama-cpp"), TEXT("sherpa-onnx"), TEXT("onnx-runtime"), TEXT("lingotion") }) EngineFilter.Add(E);
 	for (const TCHAR* A : { TEXT("public"), TEXT("experimental"), TEXT("internal"), TEXT("") }) AudienceFilter.Add(A);
 	for (ETryllModelRegistration R : { ETryllModelRegistration::Production, ETryllModelRegistration::Experimental, ETryllModelRegistration::None }) RegFilter.Add(R);
 
@@ -399,6 +400,31 @@ TSharedRef<SWidget> STryllModelManagerPanel::BuildToolbar()
 		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0, 0, 0)
 		[
+			// Shown only when Lingotion is enabled in Project Settings > Tryll Client;
+			// the server status decides whether it works.
+			SNew(SButton)
+			.Visibility_Lambda([]
+			{
+				const UTryllRuntimeSettings* Settings = GetDefault<UTryllRuntimeSettings>();
+				return (Settings && Settings->bEnableLingotion) ? EVisibility::Visible : EVisibility::Collapsed;
+			})
+			.IsEnabled_Lambda([this]
+			{
+				return LingotionStatus.bAvailable
+					&& !bLingotionImporting
+					&& LingotionStatus.Licence != ETryllLingotionLicenceStatus::Invalid;
+			})
+			.Text_Lambda([this]
+			{
+				return bLingotionImporting
+					? LOCTEXT("LingotionImporting", "Importing…")
+					: LOCTEXT("LingotionImport", "Import Lingotion voice…");
+			})
+			.ToolTipText_Lambda([this] { return LingotionImportTooltip(); })
+			.OnClicked_Lambda([this] { OnImportLingotion(); return FReply::Handled(); })
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0, 0, 0)
+		[
 			SNew(SButton)
 			.AddMetaData<FTagMetaData>(FTagMetaData(TryllEditorWidgetIds::Refresh))
 			.Text(LOCTEXT("Refresh", "Refresh"))
@@ -465,14 +491,14 @@ TSharedRef<SWidget> STryllModelManagerPanel::BuildFiltersPanel()
 	}
 
 	TSharedRef<SVerticalBox> EngBody = SNew(SVerticalBox);
-	for (const TCHAR* E : { TEXT("llama-cpp"), TEXT("sherpa-onnx"), TEXT("onnx-runtime") })
+	for (const TCHAR* E : { TEXT("llama-cpp"), TEXT("sherpa-onnx"), TEXT("onnx-runtime"), TEXT("lingotion") })
 	{
 		const FString Val = E;
 		EngBody->AddSlot().AutoHeight().Padding(0, 1)[ Row(
 			[this, Val] { return EngineFilter.Contains(Val); },
 			[this, Val](bool b) { if (b) EngineFilter.Add(Val); else EngineFilter.Remove(Val); },
 			FText::FromString(Val),
-			[this, Val] { int32 N = 0; for (const FTryllModelInfo& M : Models) if (M.Engine == Val) ++N; return N; },
+			[this, Val] { int32 N = 0; for (const FTryllModelInfo& M : Models) if (FTryllModelManagerPresentation::DisplayEngine(M.Engine, M.Provider) == Val) ++N; return N; },
 			FSlateColor::UseForeground()) ];
 	}
 
@@ -642,7 +668,7 @@ TSharedRef<SWidget> STryllModelManagerPanel::MakeListRow(int32 Index)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
 						SNew(STextBlock)
-						.Text(FText::FromString(FString::Printf(TEXT("%s · %s"), *TypeDisplay(M.ModelType), *M.Engine)))
+						.Text(FText::FromString(FString::Printf(TEXT("%s · %s"), *TypeDisplay(M.ModelType), *FTryllModelManagerPresentation::DisplayEngine(M.Engine, M.Provider))))
 						.ColorAndOpacity(FSlateColor(Dim))
 						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 8))
 					]
@@ -728,7 +754,7 @@ TSharedRef<SWidget> STryllModelManagerPanel::MakePropertiesContent()
 	[
 		SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)[ MakeBadge(TypeDisplay(M.ModelType)) ]
-		+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)[ MakeBadge(M.Engine) ]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)[ MakeBadge(FTryllModelManagerPresentation::DisplayEngine(M.Engine, M.Provider)) ]
 		+ SHorizontalBox::Slot().AutoWidth()[ MakeBadge(FString::Printf(TEXT("audience: %s"), *AudienceLabel(M.Audience))) ]
 	];
 	Box->AddSlot().AutoHeight()[ SNew(SSeparator).Thickness(0.5f) ];
@@ -796,7 +822,18 @@ TSharedRef<SWidget> STryllModelManagerPanel::MakePropertiesContent()
 	{
 		TSharedRef<SVerticalBox> S = SNew(SVerticalBox);
 		S->AddSlot().AutoHeight().Padding(0, 1)[ KV(LOCTEXT("StateK", "State"), StatusLabel(M.Status).ToString()) ];
-		S->AddSlot().AutoHeight().Padding(0, 1)[ KV(LOCTEXT("DiskK", "On disk"), bOnDisk ? FTryllModelManagerPresentation::FmtDecimalBytes(M.SizeBytes) : FString(TEXT("—"))) ];
+		if (M.IsLingotionVoice())
+		{
+			// Own files: what shipping this voice adds when its language already ships.
+			// Needs (at most): its files plus every installed language module of its
+			// languages; an upper bound (LingotionVoiceService::FullBytes).
+			S->AddSlot().AutoHeight().Padding(0, 1)[ KV(LOCTEXT("OwnK", "Own files"), bOnDisk ? FTryllModelManagerPresentation::FmtDecimalBytes(M.SizeBytes) : FString(TEXT("—"))) ];
+			S->AddSlot().AutoHeight().Padding(0, 1)[ KV(LOCTEXT("NeedsK", "Needs (at most)"), bOnDisk && M.FootprintBytes > 0 ? FTryllModelManagerPresentation::FmtDecimalBytes(M.FootprintBytes) : FString(TEXT("—"))) ];
+		}
+		else
+		{
+			S->AddSlot().AutoHeight().Padding(0, 1)[ KV(LOCTEXT("DiskK", "On disk"), bOnDisk ? FTryllModelManagerPresentation::FmtDecimalBytes(M.SizeBytes) : FString(TEXT("—"))) ];
+		}
 		S->AddSlot().AutoHeight().Padding(0, 1)[ KV(LOCTEXT("LocK", "Location"),
 			M.LocalPath.IsEmpty() ? FString(TEXT("—")) : M.LocalPath) ];
 		if (bDownloading)
@@ -807,6 +844,25 @@ TSharedRef<SWidget> STryllModelManagerPanel::MakePropertiesContent()
 		AddSection(LOCTEXT("StatusHdr", "STATUS"), S);
 	}
 
+	// Lingotion voices register like any other model; the build stages only the
+	// Production ones out of the Lingotion folder (TryllClient.Build.cs).
+	if (M.IsLingotionVoice())
+	{
+		TSharedRef<SVerticalBox> S = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock)
+					.Text(LOCTEXT("LingotionVoiceHintV3",
+						"Imported from a .lingotion file into the Lingotion folder. Voices of one language "
+						"share its language files, which ship once with any Production voice that needs "
+						"them: Own files is what this voice adds; Needs (at most) adds its language files, an "
+						"upper bound when two versions of a language are installed. Licensed "
+						"per game title."))
+					.ColorAndOpacity(FSlateColor(Dim))
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 8)).AutoWrapText(true)
+			];
+		AddSection(LOCTEXT("LingotionHdrV2", "LINGOTION VOICE"), S);
+	}
 	// Build registration
 	{
 		const ETryllModelRegistration CurReg = RegOf(Name);
@@ -837,7 +893,22 @@ TSharedRef<SWidget> STryllModelManagerPanel::MakePropertiesContent()
 	// Memory placement. Only meaningful for a registered model this control can
 	// actually affect — an unregistered model is never loaded, and a VAD model is not
 	// placed at all (see SupportsPlacement).
-	if (RegOf(Name) != ETryllModelRegistration::None && SupportsPlacement(Name))
+	// Lingotion voices run on the CPU only, so there is no placement to choose; say
+	// where they live and roughly how much they take instead.
+	if (M.IsLingotionVoice())
+	{
+		TSharedRef<SVerticalBox> S = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock)
+					.Text(FText::FromString(FTryllModelManagerPresentation::LingotionMemoryText(M.FootprintBytes)))
+					.ColorAndOpacity(FSlateColor(Dim))
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 8)).AutoWrapText(true)
+			];
+		AddSection(LOCTEXT("LingotionMemHdr", "MEMORY"), S);
+	}
+
+	if (RegOf(Name) != ETryllModelRegistration::None && SupportsPlacement(Name) && !M.IsLingotionVoice())
 	{
 		const ETryllMemoryPlacement CurPlace = PlacementOf(Name);
 		auto PlaceButton = [this, Name, CurPlace](
@@ -950,7 +1021,8 @@ TSharedRef<SWidget> STryllModelManagerPanel::MakePropertiesContent()
 			Controls->AddSlot().FillWidth(1.f)[ SNew(SButton).IsEnabled(false).HAlign(HAlign_Center).Text(LOCTEXT("Downloading", "Downloading…")) ];
 		else if (bOnDisk)
 		{
-			Controls->AddSlot().FillWidth(1.f).Padding(0, 0, 4, 0)[ SNew(SButton).HAlign(HAlign_Center).Text(LOCTEXT("DeleteFiles", "Delete files"))
+			Controls->AddSlot().FillWidth(1.f).Padding(0, 0, 4, 0)[ SNew(SButton).HAlign(HAlign_Center)
+				.Text(M.IsLingotionVoice() ? LOCTEXT("DeleteVoice", "Delete voice") : LOCTEXT("DeleteFiles", "Delete files"))
 				.OnClicked_Lambda([this, Name] { OnDeleteModel(Name); return FReply::Handled(); }) ];
 			Controls->AddSlot().FillWidth(1.f)[ SNew(SButton).HAlign(HAlign_Center).Text(bLoaded ? LOCTEXT("Unload", "Unload") : LOCTEXT("Load", "Load"))
 				.OnClicked_Lambda([this, Name, bLoaded] { OnLoadToggle(Name, !bLoaded); return FReply::Handled(); }) ];
@@ -997,7 +1069,7 @@ TSharedRef<SWidget> STryllModelManagerPanel::MakePropertiesContent()
 			for (const FString& F : M.Files)
 				S->AddSlot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(F)).ColorAndOpacity(FSlateColor(Dim)).Font(FCoreStyle::GetDefaultFontStyle("Regular", 8)).AutoWrapText(true) ];
 		}
-		AddSection(FText::Format(LOCTEXT("VariantHdr", "VARIANT - {0}"), FText::FromString(M.Engine)), S);
+		AddSection(FText::Format(LOCTEXT("VariantHdr", "VARIANT - {0}"), FText::FromString(FTryllModelManagerPresentation::DisplayEngine(M.Engine, M.Provider))), S);
 	}
 
 	// Licence — read from the local catalog; ListModels does not carry it. Models
@@ -1052,7 +1124,7 @@ TArray<int32> STryllModelManagerPanel::FilteredIndices() const
 		const FTryllModelInfo& M = Models[I];
 		if (!FTryllModelManagerPresentation::MatchesFilters(
 			FTryllModelManagerPresentation::Included(TypeFilter, M.ModelType, true),
-			FTryllModelManagerPresentation::Included(EngineFilter, M.Engine, true),
+			FTryllModelManagerPresentation::Included(EngineFilter, FTryllModelManagerPresentation::DisplayEngine(M.Engine, M.Provider), true),
 			FTryllModelManagerPresentation::Included(StatusFilter, M.Status, true),
 			FTryllModelManagerPresentation::Included(AudienceFilter, M.Audience, true),
 			FTryllModelManagerPresentation::Included(RegFilter, RegOf(M.Name), true),
@@ -1148,7 +1220,7 @@ void STryllModelManagerPanel::ResetFilters()
 	TypeFilter.Empty();
 	for (const TCHAR* T : { TEXT("language"), TEXT("embedding"), TEXT("stt"), TEXT("tts"), TEXT("vad") }) TypeFilter.Add(T);
 	EngineFilter.Empty();
-	for (const TCHAR* E : { TEXT("llama-cpp"), TEXT("sherpa-onnx"), TEXT("onnx-runtime") }) EngineFilter.Add(E);
+	for (const TCHAR* E : { TEXT("llama-cpp"), TEXT("sherpa-onnx"), TEXT("onnx-runtime"), TEXT("lingotion") }) EngineFilter.Add(E);
 	AudienceFilter.Empty();
 	for (const TCHAR* A : { TEXT("public"), TEXT("experimental"), TEXT("internal"), TEXT("") }) AudienceFilter.Add(A);
 	RegFilter.Empty();
@@ -1234,10 +1306,18 @@ void STryllModelManagerPanel::OnLoadToggle(const FString& ModelName, bool bLoad)
 void STryllModelManagerPanel::OnDeleteModel(const FString& ModelName)
 {
 	if (!EditorSubsystem) return;
+	const FTryllModelInfo* Row = Models.FindByPredicate(
+		[&](const FTryllModelInfo& X) { return X.Name == ModelName; });
+	const bool bLingotion = Row && Row->IsLingotionVoice();
 	const EAppReturnType::Type Answer = FTryllEditorPrompts::Open(
 		EAppMsgType::YesNo,
-		FText::Format(LOCTEXT("DeleteConfirm", "Delete the downloaded files for \"{0}\"?\n\nThis removes them from disk; the model can be re-downloaded later."),
-			FText::FromString(ModelName)));
+		bLingotion
+			? FText::Format(LOCTEXT("DeleteLingotionConfirm",
+				"Delete the Lingotion voice \"{0}\"?\n\nIt is removed from the Lingotion folder and its registration "
+				"is cleared. Files other voices still use are kept. Import the .lingotion file again to restore it."),
+				FText::FromString(ModelName))
+			: FText::Format(LOCTEXT("DeleteConfirm", "Delete the downloaded files for \"{0}\"?\n\nThis removes them from disk; the model can be re-downloaded later."),
+				FText::FromString(ModelName)));
 	if (Answer != EAppReturnType::Yes) return;
 	EditorSubsystem->RequestDeleteModel(ModelName);
 
@@ -1877,10 +1957,113 @@ void STryllModelManagerPanel::RequestList()
 	});
 }
 
+// ── Lingotion voices ─────────────────────────────────────────────────────────────
+
+void STryllModelManagerPanel::RefreshLingotionStatus()
+{
+	if (!EditorSubsystem) return;
+	TWeakPtr<STryllModelManagerPanel> WeakPanel = SharedThis(this);
+	EditorSubsystem->RequestLingotionStatus(
+		[WeakPanel](const FTryllLingotionStatus& Status, const FTryllError& Error)
+		{
+			if (TSharedPtr<STryllModelManagerPanel> Panel = WeakPanel.Pin())
+			{
+				// An older server does not know the request: keep the button hidden.
+				Panel->LingotionStatus = Error.IsOk() ? Status : FTryllLingotionStatus();
+			}
+		});
+}
+
+FText STryllModelManagerPanel::LingotionImportTooltip() const
+{
+	if (!LingotionStatus.bAvailable)
+	{
+		return LingotionStatus.UnavailableReason.IsEmpty()
+			? LOCTEXT("LingotionWaiting", "Waiting for the server to start with Lingotion. Press Refresh.")
+			: FText::FromString(LingotionStatus.UnavailableReason);
+	}
+	FText Licence;
+	switch (LingotionStatus.Licence)
+	{
+	case ETryllLingotionLicenceStatus::Valid:   Licence = LOCTEXT("LicValid", "valid"); break;
+	case ETryllLingotionLicenceStatus::Invalid:
+		return LOCTEXT("LicInvalidTip",
+			"Lingotion rejected the licence key. Check it in Project Settings > Plugins > Tryll Client > Lingotion.");
+	case ETryllLingotionLicenceStatus::Pending: Licence = LOCTEXT("LicPending", "checking…"); break;
+	case ETryllLingotionLicenceStatus::Unknown: Licence = LOCTEXT("LicUnknown", "could not be checked"); break;
+	default:                                    Licence = LOCTEXT("LicNotSet", "no key set"); break;
+	}
+	return FText::Format(
+		LOCTEXT("LingotionImportTip", "Import a .lingotion file into '{0}'. Licence: {1}."),
+		FText::FromString(LingotionStatus.Folder), Licence);
+}
+
+void STryllModelManagerPanel::OnImportLingotion()
+{
+	if (!EditorSubsystem) return;
+	TArray<FString> OutFiles;
+	const bool bOpened = FTryllEditorPrompts::OpenFileDialog(
+		FSlateApplication::Get().FindBestParentWindowHandleForDialogs(nullptr),
+		TEXT("Import Lingotion voice"),
+		FString(),
+		FString(),
+		TEXT("Lingotion voices (*.lingotion)|*.lingotion"),
+		EFileDialogFlags::None,
+		OutFiles);
+	if (!bOpened || OutFiles.Num() == 0) return;
+	const FString PackPath = FPaths::ConvertRelativePathToFull(OutFiles[0]);
+
+	const EAppReturnType::Type Answer = FTryllEditorPrompts::Open(
+		EAppMsgType::YesNo,
+		FText::Format(LOCTEXT("LingotionImportConfirm",
+			"Import \"{0}\" into the Lingotion folder?\n\nNew voices are registered as Experimental: usable "
+			"in the editor, not shipped. Register a voice as Production to ship it (an XL voice is over "
+			"200 MB). Lingotion voices are licensed per game title."),
+			FText::FromString(FPaths::GetCleanFilename(PackPath))));
+	if (Answer != EAppReturnType::Yes) return;
+
+	bLingotionImporting = true;
+	TWeakPtr<STryllModelManagerPanel> WeakPanel = SharedThis(this);
+	EditorSubsystem->RequestImportLingotionPack(PackPath,
+		[WeakPanel, PackPath](const TArray<FString>& Added, const FTryllError& Error)
+		{
+			TSharedPtr<STryllModelManagerPanel> Panel = WeakPanel.Pin();
+			if (!Panel) return;
+			Panel->bLingotionImporting = false;
+			if (!Error.IsOk())
+			{
+				FTryllEditorPrompts::Open(EAppMsgType::Ok, FText::FromString(Error.Message));
+				return;
+			}
+			UE_LOG(LogTemp, Log, TEXT("[Tryll] %s"), Added.Num() == 0
+				? *FString::Printf(TEXT("%s: every voice in it was already installed."), *FPaths::GetCleanFilename(PackPath))
+				: *FString::Printf(TEXT("Imported Lingotion voice(s): %s"), *FString::Join(Added, TEXT(", "))));
+			Panel->LingotionToRegister.Append(Added);
+			Panel->RequestList();
+		});
+}
+
 void STryllModelManagerPanel::HandleListModelsOk(const TArray<FTryllModelInfo>& NewModels)
 {
 	const FString PrevSel = Models.IsValidIndex(SelectedIndex) ? Models[SelectedIndex].Name : FString();
 	Models = NewModels;
+	FTryllModelCatalogFile::RememberLiveCapabilities(NewModels);
+	RefreshLingotionStatus();
+
+	// Voices this panel just imported start as Experimental (usable in the editor, not
+	// shipped). One that already has a registration keeps it.
+	if (LingotionToRegister.Num() > 0)
+	{
+		const UTryllModelManifest* Active = UTryllModelManifest::GetActive();
+		for (const FTryllModelInfo& Model : NewModels)
+		{
+			if (LingotionToRegister.Remove(Model.Name) > 0
+				&& Active->Get(Model.Name) == ETryllModelRegistration::None)
+			{
+				SetRegistration(Model.Name, ETryllModelRegistration::Experimental);
+			}
+		}
+	}
 
 	// Backfill the catalog data the manifest caches — languages and engine — for
 	// projects whose registrations predate either field. Languages keep the offline
@@ -2040,7 +2223,17 @@ void STryllModelManagerPanel::HandleUnloadModelComplete(const FString& ModelName
 
 void STryllModelManagerPanel::HandleDeleteModelComplete(const FString& ModelName, bool bSuccess)
 {
-	(void)ModelName;
+	// A deleted Lingotion voice is gone for good (no download brings it back), so its
+	// registration goes too: a Production entry would only fail the build.
+	if (bSuccess)
+	{
+		const FTryllModelInfo* Row = Models.FindByPredicate(
+			[&](const FTryllModelInfo& X) { return X.Name == ModelName; });
+		if (Row && Row->IsLingotionVoice() && RegOf(ModelName) != ETryllModelRegistration::None)
+		{
+			SetRegistration(ModelName, ETryllModelRegistration::None);
+		}
+	}
 	if (bSuccess) RequestList();
 	else          Fail(FString::Printf(TEXT("Delete failed: %s"), *LastErrorMessage));
 }

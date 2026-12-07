@@ -75,6 +75,9 @@ struct DeliveryModeT : public ::flatbuffers::NativeTable {
   std::string instruction{};
   float expressiveness = -1.0f;
   float speed_scale = 1.0f;
+  std::string emotion{};
+  float loudness_scale = 1.0f;
+  float sentence_gap_ms = -1.0f;
 };
 
 /// One named delivery (mood / manner of speaking) of a voice. What each field
@@ -89,7 +92,10 @@ struct DeliveryMode FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_REFERENCE_VOICE = 6,
     VT_INSTRUCTION = 8,
     VT_EXPRESSIVENESS = 10,
-    VT_SPEED_SCALE = 12
+    VT_SPEED_SCALE = 12,
+    VT_EMOTION = 14,
+    VT_LOUDNESS_SCALE = 16,
+    VT_SENTENCE_GAP_MS = 18
   };
   /// Mode name used by SetAgentDeliveryModeRequest: [a-z0-9_]{1,32}, unique in
   /// the profile. "neutral" is built in and may not be defined.
@@ -118,6 +124,22 @@ struct DeliveryMode FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   float speed_scale() const {
     return GetField<float>(VT_SPEED_SCALE, 1.0f);
   }
+  /// Lingotion: one of the voice's emotions (TtsCapabilitiesInfo.emotions,
+  /// e.g. "Rage", "Grief"). Intensity below 1 mixes it with the voice's
+  /// neutral emotion. Empty = neutral delivery.
+  const ::flatbuffers::String *emotion() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_EMOTION);
+  }
+  /// Multiplies the profile loudness while the mode is active, 0.5-2.0.
+  /// Ignored (must stay 1.0) on models without loudness control.
+  float loudness_scale() const {
+    return GetField<float>(VT_LOUDNESS_SCALE, 1.0f);
+  }
+  /// Least silence between two sentences while the mode is active, in ms at
+  /// speed 1.0, 0-2000. Negative = use the profile's sentence_gap_ms.
+  float sentence_gap_ms() const {
+    return GetField<float>(VT_SENTENCE_GAP_MS, -1.0f);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyOffsetRequired(verifier, VT_NAME) &&
@@ -128,6 +150,10 @@ struct DeliveryMode FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            verifier.VerifyString(instruction()) &&
            VerifyField<float>(verifier, VT_EXPRESSIVENESS, 4) &&
            VerifyField<float>(verifier, VT_SPEED_SCALE, 4) &&
+           VerifyOffset(verifier, VT_EMOTION) &&
+           verifier.VerifyString(emotion()) &&
+           VerifyField<float>(verifier, VT_LOUDNESS_SCALE, 4) &&
+           VerifyField<float>(verifier, VT_SENTENCE_GAP_MS, 4) &&
            verifier.EndTable();
   }
   DeliveryModeT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
@@ -154,6 +180,15 @@ struct DeliveryModeBuilder {
   void add_speed_scale(float speed_scale) {
     fbb_.AddElement<float>(DeliveryMode::VT_SPEED_SCALE, speed_scale, 1.0f);
   }
+  void add_emotion(::flatbuffers::Offset<::flatbuffers::String> emotion) {
+    fbb_.AddOffset(DeliveryMode::VT_EMOTION, emotion);
+  }
+  void add_loudness_scale(float loudness_scale) {
+    fbb_.AddElement<float>(DeliveryMode::VT_LOUDNESS_SCALE, loudness_scale, 1.0f);
+  }
+  void add_sentence_gap_ms(float sentence_gap_ms) {
+    fbb_.AddElement<float>(DeliveryMode::VT_SENTENCE_GAP_MS, sentence_gap_ms, -1.0f);
+  }
   explicit DeliveryModeBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -172,8 +207,14 @@ inline ::flatbuffers::Offset<DeliveryMode> CreateDeliveryMode(
     ::flatbuffers::Offset<::flatbuffers::String> reference_voice = 0,
     ::flatbuffers::Offset<::flatbuffers::String> instruction = 0,
     float expressiveness = -1.0f,
-    float speed_scale = 1.0f) {
+    float speed_scale = 1.0f,
+    ::flatbuffers::Offset<::flatbuffers::String> emotion = 0,
+    float loudness_scale = 1.0f,
+    float sentence_gap_ms = -1.0f) {
   DeliveryModeBuilder builder_(_fbb);
+  builder_.add_sentence_gap_ms(sentence_gap_ms);
+  builder_.add_loudness_scale(loudness_scale);
+  builder_.add_emotion(emotion);
   builder_.add_speed_scale(speed_scale);
   builder_.add_expressiveness(expressiveness);
   builder_.add_instruction(instruction);
@@ -188,17 +229,24 @@ inline ::flatbuffers::Offset<DeliveryMode> CreateDeliveryModeDirect(
     const char *reference_voice = nullptr,
     const char *instruction = nullptr,
     float expressiveness = -1.0f,
-    float speed_scale = 1.0f) {
+    float speed_scale = 1.0f,
+    const char *emotion = nullptr,
+    float loudness_scale = 1.0f,
+    float sentence_gap_ms = -1.0f) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   auto reference_voice__ = reference_voice ? _fbb.CreateString(reference_voice) : 0;
   auto instruction__ = instruction ? _fbb.CreateString(instruction) : 0;
+  auto emotion__ = emotion ? _fbb.CreateString(emotion) : 0;
   return Tryll::CreateDeliveryMode(
       _fbb,
       name__,
       reference_voice__,
       instruction__,
       expressiveness,
-      speed_scale);
+      speed_scale,
+      emotion__,
+      loudness_scale,
+      sentence_gap_ms);
 }
 
 ::flatbuffers::Offset<DeliveryMode> CreateDeliveryMode(::flatbuffers::FlatBufferBuilder &_fbb, const DeliveryModeT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
@@ -216,6 +264,8 @@ struct VoiceProfileT : public ::flatbuffers::NativeTable {
   bool emit_visemes = false;
   std::vector<std::unique_ptr<Tryll::DeliveryModeT>> delivery_modes{};
   std::string default_delivery_mode{};
+  float loudness = 1.0f;
+  float sentence_gap_ms = 400.0f;
   VoiceProfileT() = default;
   VoiceProfileT(const VoiceProfileT &o);
   VoiceProfileT(VoiceProfileT&&) FLATBUFFERS_NOEXCEPT = default;
@@ -237,7 +287,9 @@ struct VoiceProfile FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_PREPARE = 18,
     VT_EMIT_VISEMES = 20,
     VT_DELIVERY_MODES = 22,
-    VT_DEFAULT_DELIVERY_MODE = 24
+    VT_DEFAULT_DELIVERY_MODE = 24,
+    VT_LOUDNESS = 26,
+    VT_SENTENCE_GAP_MS = 28
   };
   /// TTS model catalog name. Required: there is no default model. An empty
   /// string is still present on the wire and is rejected in code (3023).
@@ -292,6 +344,18 @@ struct VoiceProfile FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const ::flatbuffers::String *default_delivery_mode() const {
     return GetPointer<const ::flatbuffers::String *>(VT_DEFAULT_DELIVERY_MODE);
   }
+  /// Output volume multiplier. 1.0 = native. Must stay 1.0 on models without
+  /// loudness control (every family except Lingotion).
+  float loudness() const {
+    return GetField<float>(VT_LOUDNESS, 1.0f);
+  }
+  /// Least silence between two sentences, in ms at speed 1.0, 0-2000. The
+  /// server measures the silence a sentence already ends with and adds only
+  /// the rest; nothing after a turn's last sentence. Divided by the effective
+  /// speed (speed x the mode's speed_scale). 0 = no padding. All families.
+  float sentence_gap_ms() const {
+    return GetField<float>(VT_SENTENCE_GAP_MS, 400.0f);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyOffsetRequired(verifier, VT_TTS_MODEL_NAME) &&
@@ -312,6 +376,8 @@ struct VoiceProfile FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            verifier.VerifyVectorOfTables(delivery_modes()) &&
            VerifyOffset(verifier, VT_DEFAULT_DELIVERY_MODE) &&
            verifier.VerifyString(default_delivery_mode()) &&
+           VerifyField<float>(verifier, VT_LOUDNESS, 4) &&
+           VerifyField<float>(verifier, VT_SENTENCE_GAP_MS, 4) &&
            verifier.EndTable();
   }
   VoiceProfileT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
@@ -356,6 +422,12 @@ struct VoiceProfileBuilder {
   void add_default_delivery_mode(::flatbuffers::Offset<::flatbuffers::String> default_delivery_mode) {
     fbb_.AddOffset(VoiceProfile::VT_DEFAULT_DELIVERY_MODE, default_delivery_mode);
   }
+  void add_loudness(float loudness) {
+    fbb_.AddElement<float>(VoiceProfile::VT_LOUDNESS, loudness, 1.0f);
+  }
+  void add_sentence_gap_ms(float sentence_gap_ms) {
+    fbb_.AddElement<float>(VoiceProfile::VT_SENTENCE_GAP_MS, sentence_gap_ms, 400.0f);
+  }
   explicit VoiceProfileBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -380,8 +452,12 @@ inline ::flatbuffers::Offset<VoiceProfile> CreateVoiceProfile(
     Tryll::VoicePreparation prepare = Tryll::VoicePreparation_Eager,
     bool emit_visemes = false,
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Tryll::DeliveryMode>>> delivery_modes = 0,
-    ::flatbuffers::Offset<::flatbuffers::String> default_delivery_mode = 0) {
+    ::flatbuffers::Offset<::flatbuffers::String> default_delivery_mode = 0,
+    float loudness = 1.0f,
+    float sentence_gap_ms = 400.0f) {
   VoiceProfileBuilder builder_(_fbb);
+  builder_.add_sentence_gap_ms(sentence_gap_ms);
+  builder_.add_loudness(loudness);
   builder_.add_default_delivery_mode(default_delivery_mode);
   builder_.add_delivery_modes(delivery_modes);
   builder_.add_expressiveness(expressiveness);
@@ -408,7 +484,9 @@ inline ::flatbuffers::Offset<VoiceProfile> CreateVoiceProfileDirect(
     Tryll::VoicePreparation prepare = Tryll::VoicePreparation_Eager,
     bool emit_visemes = false,
     const std::vector<::flatbuffers::Offset<Tryll::DeliveryMode>> *delivery_modes = nullptr,
-    const char *default_delivery_mode = nullptr) {
+    const char *default_delivery_mode = nullptr,
+    float loudness = 1.0f,
+    float sentence_gap_ms = 400.0f) {
   auto tts_model_name__ = tts_model_name ? _fbb.CreateString(tts_model_name) : 0;
   auto reference_voice__ = reference_voice ? _fbb.CreateString(reference_voice) : 0;
   auto voice_description__ = voice_description ? _fbb.CreateString(voice_description) : 0;
@@ -427,7 +505,9 @@ inline ::flatbuffers::Offset<VoiceProfile> CreateVoiceProfileDirect(
       prepare,
       emit_visemes,
       delivery_modes__,
-      default_delivery_mode__);
+      default_delivery_mode__,
+      loudness,
+      sentence_gap_ms);
 }
 
 ::flatbuffers::Offset<VoiceProfile> CreateVoiceProfile(::flatbuffers::FlatBufferBuilder &_fbb, const VoiceProfileT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
@@ -439,7 +519,10 @@ inline bool operator==(const DeliveryModeT &lhs, const DeliveryModeT &rhs) {
       (lhs.reference_voice == rhs.reference_voice) &&
       (lhs.instruction == rhs.instruction) &&
       (lhs.expressiveness == rhs.expressiveness) &&
-      (lhs.speed_scale == rhs.speed_scale);
+      (lhs.speed_scale == rhs.speed_scale) &&
+      (lhs.emotion == rhs.emotion) &&
+      (lhs.loudness_scale == rhs.loudness_scale) &&
+      (lhs.sentence_gap_ms == rhs.sentence_gap_ms);
 }
 
 inline bool operator!=(const DeliveryModeT &lhs, const DeliveryModeT &rhs) {
@@ -461,6 +544,9 @@ inline void DeliveryMode::UnPackTo(DeliveryModeT *_o, const ::flatbuffers::resol
   { auto _e = instruction(); if (_e) _o->instruction = _e->str(); }
   { auto _e = expressiveness(); _o->expressiveness = _e; }
   { auto _e = speed_scale(); _o->speed_scale = _e; }
+  { auto _e = emotion(); if (_e) _o->emotion = _e->str(); }
+  { auto _e = loudness_scale(); _o->loudness_scale = _e; }
+  { auto _e = sentence_gap_ms(); _o->sentence_gap_ms = _e; }
 }
 
 inline ::flatbuffers::Offset<DeliveryMode> DeliveryMode::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const DeliveryModeT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
@@ -476,13 +562,19 @@ inline ::flatbuffers::Offset<DeliveryMode> CreateDeliveryMode(::flatbuffers::Fla
   auto _instruction = _o->instruction.empty() ? 0 : _fbb.CreateString(_o->instruction);
   auto _expressiveness = _o->expressiveness;
   auto _speed_scale = _o->speed_scale;
+  auto _emotion = _o->emotion.empty() ? 0 : _fbb.CreateString(_o->emotion);
+  auto _loudness_scale = _o->loudness_scale;
+  auto _sentence_gap_ms = _o->sentence_gap_ms;
   return Tryll::CreateDeliveryMode(
       _fbb,
       _name,
       _reference_voice,
       _instruction,
       _expressiveness,
-      _speed_scale);
+      _speed_scale,
+      _emotion,
+      _loudness_scale,
+      _sentence_gap_ms);
 }
 
 
@@ -498,7 +590,9 @@ inline bool operator==(const VoiceProfileT &lhs, const VoiceProfileT &rhs) {
       (lhs.prepare == rhs.prepare) &&
       (lhs.emit_visemes == rhs.emit_visemes) &&
       (lhs.delivery_modes.size() == rhs.delivery_modes.size() && std::equal(lhs.delivery_modes.cbegin(), lhs.delivery_modes.cend(), rhs.delivery_modes.cbegin(), [](std::unique_ptr<Tryll::DeliveryModeT> const &a, std::unique_ptr<Tryll::DeliveryModeT> const &b) { return (a == b) || (a && b && *a == *b); })) &&
-      (lhs.default_delivery_mode == rhs.default_delivery_mode);
+      (lhs.default_delivery_mode == rhs.default_delivery_mode) &&
+      (lhs.loudness == rhs.loudness) &&
+      (lhs.sentence_gap_ms == rhs.sentence_gap_ms);
 }
 
 inline bool operator!=(const VoiceProfileT &lhs, const VoiceProfileT &rhs) {
@@ -516,7 +610,9 @@ inline VoiceProfileT::VoiceProfileT(const VoiceProfileT &o)
         expressiveness(o.expressiveness),
         prepare(o.prepare),
         emit_visemes(o.emit_visemes),
-        default_delivery_mode(o.default_delivery_mode) {
+        default_delivery_mode(o.default_delivery_mode),
+        loudness(o.loudness),
+        sentence_gap_ms(o.sentence_gap_ms) {
   delivery_modes.reserve(o.delivery_modes.size());
   for (const auto &delivery_modes_ : o.delivery_modes) { delivery_modes.emplace_back((delivery_modes_) ? new Tryll::DeliveryModeT(*delivery_modes_) : nullptr); }
 }
@@ -533,6 +629,8 @@ inline VoiceProfileT &VoiceProfileT::operator=(VoiceProfileT o) FLATBUFFERS_NOEX
   std::swap(emit_visemes, o.emit_visemes);
   std::swap(delivery_modes, o.delivery_modes);
   std::swap(default_delivery_mode, o.default_delivery_mode);
+  std::swap(loudness, o.loudness);
+  std::swap(sentence_gap_ms, o.sentence_gap_ms);
   return *this;
 }
 
@@ -556,6 +654,8 @@ inline void VoiceProfile::UnPackTo(VoiceProfileT *_o, const ::flatbuffers::resol
   { auto _e = emit_visemes(); _o->emit_visemes = _e; }
   { auto _e = delivery_modes(); if (_e) { _o->delivery_modes.resize(_e->size()); for (::flatbuffers::uoffset_t _i = 0; _i < _e->size(); _i++) { if(_o->delivery_modes[_i]) { _e->Get(_i)->UnPackTo(_o->delivery_modes[_i].get(), _resolver); } else { _o->delivery_modes[_i] = std::unique_ptr<Tryll::DeliveryModeT>(_e->Get(_i)->UnPack(_resolver)); }; } } else { _o->delivery_modes.resize(0); } }
   { auto _e = default_delivery_mode(); if (_e) _o->default_delivery_mode = _e->str(); }
+  { auto _e = loudness(); _o->loudness = _e; }
+  { auto _e = sentence_gap_ms(); _o->sentence_gap_ms = _e; }
 }
 
 inline ::flatbuffers::Offset<VoiceProfile> VoiceProfile::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const VoiceProfileT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
@@ -577,6 +677,8 @@ inline ::flatbuffers::Offset<VoiceProfile> CreateVoiceProfile(::flatbuffers::Fla
   auto _emit_visemes = _o->emit_visemes;
   auto _delivery_modes = _o->delivery_modes.size() ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::DeliveryMode>> (_o->delivery_modes.size(), [](size_t i, _VectorArgs *__va) { return CreateDeliveryMode(*__va->__fbb, __va->__o->delivery_modes[i].get(), __va->__rehasher); }, &_va ) : 0;
   auto _default_delivery_mode = _o->default_delivery_mode.empty() ? 0 : _fbb.CreateString(_o->default_delivery_mode);
+  auto _loudness = _o->loudness;
+  auto _sentence_gap_ms = _o->sentence_gap_ms;
   return Tryll::CreateVoiceProfile(
       _fbb,
       _tts_model_name,
@@ -589,7 +691,9 @@ inline ::flatbuffers::Offset<VoiceProfile> CreateVoiceProfile(::flatbuffers::Fla
       _prepare,
       _emit_visemes,
       _delivery_modes,
-      _default_delivery_mode);
+      _default_delivery_mode,
+      _loudness,
+      _sentence_gap_ms);
 }
 
 }  // namespace Tryll

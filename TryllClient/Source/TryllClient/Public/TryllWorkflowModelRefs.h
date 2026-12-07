@@ -12,8 +12,8 @@ struct FTryllVoiceProfileData;
 
 /**
  * Collects model-name references from a workflow graph and compares them against
- * the project's TryllModelManifest. Used by UTryllWorkflowAsset::IsDataValid /
- * PreSave (cook) so a packaged build cannot silently omit a referenced model.
+ * the project's TryllModelManifest. Used by UTryllWorkflowAsset and
+ * UTryllVoiceProfile PreSave (cook) so a packaged build cannot silently omit a referenced model.
  *
  * Covers workflow assets and voice profiles (UTryllVoiceProfile, protocol v27).
  */
@@ -44,6 +44,13 @@ struct TRYLLCLIENT_API FTryllWorkflowModelRefs
 
 	/** The voice profile's model reference (TtsModelName), through the same tagged-field scan. Empty when unset. */
 	static TArray<FTryllWorkflowModelRef> CollectVoice(const FTryllVoiceProfileData& Voice);
+
+	/**
+	 * True for the names the server gives Lingotion voices ("Lingotion: <voice> (<size>)").
+	 * They register like any model; offline code uses this to stage them out of the
+	 * Lingotion folder and to know their fixed TTS capabilities.
+	 */
+	static bool IsLingotionVoiceName(const FString& ModelName);
 
 	/** Voice-profile refs whose registration is not Production. */
 	static TArray<FTryllWorkflowModelViolation> FindNonProductionVoiceRefs(

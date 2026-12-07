@@ -42,6 +42,12 @@ struct TRYLLCLIENT_API FTryllLicence
 	 */
 	static FString GetLastInstallEventVersion();
 	static void SetLastInstallEventVersion(const FString& Version);
+	/**
+	 * The Welcome survey state (key WelcomeSurvey): "answered", "skipped" or empty.
+	 * FTryllWelcomeSurvey owns the values. Empty removes the key.
+	 */
+	static FString GetWelcomeSurvey();
+	static void SetWelcomeSurvey(const FString& State);
 	/** Fires after every SetAccepted. Game thread. */
 	static FSimpleMulticastDelegate& OnChanged();
 

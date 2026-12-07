@@ -560,7 +560,7 @@ enum NotifyClient : uint8_t {
   NotifyClient_Disabled = 0,
   /// Emit only on the found path (former notify_client=true).
   NotifyClient_OnFound = 1,
-  /// Emit on found and every not_found path (empty input, score failure, reject).
+  /// Emit on found, unsure, and every not_found path.
   NotifyClient_Always = 2,
   NotifyClient_MIN = NotifyClient_Disabled,
   NotifyClient_MAX = NotifyClient_Always
@@ -589,6 +589,44 @@ inline const char *EnumNameNotifyClient(NotifyClient e) {
   if (::flatbuffers::IsOutRange(e, NotifyClient_Disabled, NotifyClient_Always)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesNotifyClient()[index];
+}
+
+/// How ClassifyIntent turns examples into a score for each label.
+enum IntentMatchMode : uint8_t {
+  /// The closest example of the label. One phrasing per label.
+  IntentMatchMode_NearestExample = 0,
+  /// Distance to the label's centroid. Many phrasings of one label.
+  IntentMatchMode_LabelCentroid = 1,
+  /// A classifier trained on every label's phrasings when the knowledge base
+  /// is baked. Needs `label_head` on the label field in the schema.
+  IntentMatchMode_LinearHead = 2,
+  IntentMatchMode_MIN = IntentMatchMode_NearestExample,
+  IntentMatchMode_MAX = IntentMatchMode_LinearHead
+};
+
+inline const IntentMatchMode (&EnumValuesIntentMatchMode())[3] {
+  static const IntentMatchMode values[] = {
+    IntentMatchMode_NearestExample,
+    IntentMatchMode_LabelCentroid,
+    IntentMatchMode_LinearHead
+  };
+  return values;
+}
+
+inline const char * const *EnumNamesIntentMatchMode() {
+  static const char * const names[4] = {
+    "NearestExample",
+    "LabelCentroid",
+    "LinearHead",
+    nullptr
+  };
+  return names;
+}
+
+inline const char *EnumNameIntentMatchMode(IntentMatchMode e) {
+  if (::flatbuffers::IsOutRange(e, IntentMatchMode_NearestExample, IntentMatchMode_LinearHead)) return "";
+  const size_t index = static_cast<size_t>(e);
+  return EnumNamesIntentMatchMode()[index];
 }
 
 /// llama.cpp KV cache tensor dtype (`llama_context_params.type_k` / `type_v`).

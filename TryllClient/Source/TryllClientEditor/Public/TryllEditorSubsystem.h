@@ -180,6 +180,15 @@ public:
 	/** Delete a catalog model. Completion broadcasts OnDeleteModelCompleteNative. */
 	void RequestDeleteModel(const FString& ModelName);
 
+	/** Import a .lingotion voice pack into the project's Lingotion folder. */
+	void RequestImportLingotionPack(
+		const FString& PackPath,
+		TFunction<void(const TArray<FString>& AddedModels, const FTryllError& Error)> OnComplete);
+
+	/** Lingotion availability and licence status. */
+	void RequestLingotionStatus(
+		TFunction<void(const FTryllLingotionStatus& Status, const FTryllError& Error)> OnComplete);
+
 	// ── StringStorage management ──────────────────────────────────────────────
 
 	void RequestCreateStringStorage(
@@ -337,6 +346,8 @@ private:
 	FString LastProjectDir;
 	FString LastUserModelsCatalog;
 	FString LastMode;
+	/** Lingotion folder + licence-key hash of the running launch (never the key). */
+	FString LastLingotion;
 	/// Test-only extra CLI args forwarded to the next Spawn (fault injection).
 	FString DebugExtraCliArgsForTests;
 	/// Test-only launch isolation forwarded to the next Spawn (see FTryllManagedServerProcess).
@@ -409,6 +420,9 @@ private:
 
 	/// True between a successful CreateSession and disconnect / reconfigure-failure.
 	bool bSessionConfigured = false;
+	/** Set by AdoptRelaunchedServer: create the session on the next Connected even
+	 *  when bAutoCreateSession is off, because the replaced server had one. */
+	bool bRecreateSessionOnConnect = false;
 
 	/// True between sending a CreateSessionRequest and its terminal response.
 	bool bCreateSessionInFlight = false;

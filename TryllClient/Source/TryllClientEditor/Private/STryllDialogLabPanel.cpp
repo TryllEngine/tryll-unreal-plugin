@@ -224,9 +224,13 @@ TSharedRef<SWidget> STryllDialogLabPanel::BuildConfigBox()
 				+ SHorizontalBox::Slot().AutoWidth()[FieldLabel(LOCTEXT("AgentLabel", "Agent (default)"))]
 				+ SHorizontalBox::Slot().FillWidth(1.0f)
 				[
-					SNew(SComboBox<TWeakObjectPtr<UTryllAgentComponent>>)
+					SAssignNew(DefaultAgentCombo, SComboBox<TWeakObjectPtr<UTryllAgentComponent>>)
 						.OptionsSource(&AgentCandidates)
-						.OnComboBoxOpening_Lambda([this] { RefreshAgentCandidates(); })
+						.OnComboBoxOpening_Lambda([this]
+						{
+							RefreshAgentCandidates();
+							DefaultAgentCombo->RefreshOptions();
+						})
 						.OnGenerateWidget_Lambda([](TWeakObjectPtr<UTryllAgentComponent> Item)
 						{
 							return SNew(STextBlock).Text(FText::FromString(
@@ -1227,11 +1231,21 @@ TSharedRef<SWidget> STryllDialogLabPanel::BuildVariantCard(int32 VariantIndex)
 				.ColorAndOpacity(FSlateColor(FTryllEditorStyle::Dim))
 		]
 	];
+	TSharedRef<TWeakPtr<SComboBox<TWeakObjectPtr<UTryllAgentComponent>>>> AgentComboRef =
+		MakeShared<TWeakPtr<SComboBox<TWeakObjectPtr<UTryllAgentComponent>>>>();
+	TSharedPtr<SComboBox<TWeakObjectPtr<UTryllAgentComponent>>> AgentCombo;
 	AgentRow->AddSlot().FillWidth(1.0f)
 	[
-		SNew(SComboBox<TWeakObjectPtr<UTryllAgentComponent>>)
+		SAssignNew(AgentCombo, SComboBox<TWeakObjectPtr<UTryllAgentComponent>>)
 			.OptionsSource(&AgentCandidates)
-			.OnComboBoxOpening_Lambda([this] { RefreshAgentCandidates(); })
+			.OnComboBoxOpening_Lambda([this, AgentComboRef]
+			{
+				RefreshAgentCandidates();
+				if (TSharedPtr<SComboBox<TWeakObjectPtr<UTryllAgentComponent>>> Combo = AgentComboRef->Pin())
+				{
+					Combo->RefreshOptions();
+				}
+			})
 			.OnGenerateWidget_Lambda([](TWeakObjectPtr<UTryllAgentComponent> Item)
 			{
 				return SNew(STextBlock).Text(FText::FromString(
@@ -1266,6 +1280,7 @@ TSharedRef<SWidget> STryllDialogLabPanel::BuildVariantCard(int32 VariantIndex)
 				})
 			]
 	];
+	*AgentComboRef = AgentCombo;
 	if (!Variant.AgentOverride.IsValid())
 	{
 		const bool bHasDefault = DefaultAgent.IsValid() && DefaultAgent->GetOwner() != nullptr;

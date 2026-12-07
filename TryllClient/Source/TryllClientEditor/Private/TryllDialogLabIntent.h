@@ -20,6 +20,8 @@ struct TRYLLCLIENTEDITOR_API FTryllIntentCandidate
 	int32 Rank = 0;
 	FString Intent;
 	TOptional<double> Distance;
+	/** LinearHead mode only: the classifier's probability for this label. */
+	TOptional<double> Probability;
 };
 
 struct TRYLLCLIENTEDITOR_API FTryllIntentLabelProb
@@ -43,12 +45,19 @@ struct TRYLLCLIENTEDITOR_API FTryllIntentExecution
 	FString Intent;
 	FString RejectedIntent;
 	FString NotFoundReason;
+	FString Status;
+	FString MatchMode;
+	FString PolicyClass;
 	FString Query;
 
 	TOptional<double> Distance;
 	TOptional<double> RunnerUpDistance;
 	TOptional<double> Margin;
 	TOptional<double> Threshold;
+	/** LinearHead mode only: winner and runner-up probabilities, and the lead required. */
+	TOptional<double> Probability;
+	TOptional<double> RunnerUpProbability;
+	TOptional<double> ProbabilityMargin;
 	FString RunnerUpIntent;
 	FString RecordId;
 	FString RecordText;
@@ -97,6 +106,8 @@ struct TRYLLCLIENTEDITOR_API FTryllDialogLabIntent
 	static FString FormatEmptyMessage(const FTryllIntentExecution& Execution);
 	static FString FormatMismatchWarning(const FTryllIntentExecution& Execution);
 	static FString FormatEmbedSubHeader(const FTryllIntentExecution& Execution);
+	/** LinearHead mode: "p 0.812 · lead 0.722 (needs 0.25)". Empty in the other modes. */
+	static FString FormatProbabilityLead(const FTryllIntentExecution& Execution);
 	static FString FormatLlmSubHeader(const FTryllIntentExecution& Execution);
 
 	static TArray<FTryllIntentExecution> ParseExecutions(

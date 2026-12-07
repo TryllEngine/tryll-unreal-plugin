@@ -102,6 +102,12 @@ constexpr int32 NumCurves = 81;
 constexpr int32 NumMoodSlots = 21;
 constexpr int32 WindowSamples = 16000;
 constexpr int32 HopSamples = 320;
+#if TRYLL_LIPSYNC_STREAMING_MODEL
+// The 5.8 model (xsada_face_base v2) is the one Epic's FSpeechAnimationSolverV4 runs; its
+// inputs, state and first-blink seed follow SpeechAnimationSolverV4.cpp (UE 5.8).
+constexpr int32 MoodHistoryFrames = 50;
+constexpr int32 HopsPerSecond = 50;
+#endif
 }
 
 ETryllSolverLoadResult FTryllMetaHumanLipSyncSolver::Load(FString& OutReason)
@@ -139,6 +145,19 @@ ETryllSolverLoadResult FTryllMetaHumanLipSyncSolver::Load(FString& OutReason)
 		return ETryllSolverLoadResult::LoadFailed;
 	}
 
+#if TRYLL_LIPSYNC_STREAMING_MODEL
+	// audio, previous curves, mood, mood state, blink bound, blink select, lookahead, step
+	const TArray<FTensorShape> InputShapes = {
+		FTensorShape::Make({ 1, WindowSamples }),
+		FTensorShape::Make({ 1, NumCurves }),
+		FTensorShape::Make({ 1, NumMoodSlots }),
+		FTensorShape::Make({ 1, MoodHistoryFrames, NumMoodSlots }),
+		FTensorShape::Make({ 3 }),
+		FTensorShape::Make({ 2 }),
+		FTensorShape::Make({ 1 }),
+		FTensorShape::Make({ 1 })
+	};
+#else
 	const TArray<FTensorShape> InputShapes = {
 		FTensorShape::Make({ WindowSamples }),
 		FTensorShape::Make({ NumCurves }),
@@ -146,6 +165,7 @@ ETryllSolverLoadResult FTryllMetaHumanLipSyncSolver::Load(FString& OutReason)
 		FTensorShape::Make({ 1 }),
 		FTensorShape::Make({ 1 })
 	};
+#endif
 	if (Model->SetInputTensorShapes(InputShapes) != EResultStatus::Ok)
 	{
 		Model.Reset();
@@ -163,6 +183,13 @@ void FTryllMetaHumanLipSyncSolver::Reset()
 	CurveValues.SetNumZeroed(NumCurves);
 	Step.SetNumZeroed(1);
 	InputBuffer.Reset();
+#if TRYLL_LIPSYNC_STREAMING_MODEL
+	MoodState.SetNumZeroed(MoodHistoryFrames * NumMoodSlots);
+	BlinkBound.SetNumZeroed(3);
+	// The first blink comes 3 to 5 seconds in, counted in hops (50 per second).
+	BlinkBound[2] = static_cast<int64>(FMath::RandRange(3.0, 5.0) * HopsPerSecond);
+	BlinkSel.SetNumZeroed(2);
+#endif
 }
 
 void FTryllMetaHumanLipSyncSolver::SetMood(EAudioDrivenAnimationMood InMood)
@@ -219,6 +246,7 @@ bool FTryllMetaHumanLipSyncSolver::RunHop(TMap<FString, float>& OutRawControls)
 
 	{
 		FScopeLock Lock(&ParamsLock);
+		// Auto Detect (255, UE 5.8) leaves the mood input zero, as Epic's solver does.
 		const uint8 MoodIndex = static_cast<uint8>(Mood);
 		if (MoodIndex < NumMoodSlots)
 		{
@@ -227,6 +255,25 @@ bool FTryllMetaHumanLipSyncSolver::RunHop(TMap<FString, float>& OutRawControls)
 		LookaheadArray[0] = LookaheadMilliseconds / 20;
 	}
 
+#if TRYLL_LIPSYNC_STREAMING_MODEL
+	const TArray<FTensorBindingCPU> Inputs = {
+		{ (void*)AudioBuffer.GetData(), AudioBuffer.Num() * sizeof(float) },
+		{ (void*)CurveValues.GetData(), CurveValues.Num() * sizeof(float) },
+		{ (void*)MoodArray.GetData(), MoodArray.Num() * sizeof(float) },
+		{ (void*)MoodState.GetData(), MoodState.Num() * sizeof(float) },
+		{ (void*)BlinkBound.GetData(), BlinkBound.Num() * sizeof(int64) },
+		{ (void*)BlinkSel.GetData(), BlinkSel.Num() * sizeof(int64) },
+		{ (void*)LookaheadArray.GetData(), LookaheadArray.Num() * sizeof(int64) },
+		{ (void*)Step.GetData(), Step.Num() * sizeof(int64) }
+	};
+	const TArray<FTensorBindingCPU> Outputs = {
+		{ (void*)CurveValues.GetData(), CurveValues.Num() * sizeof(float) },
+		{ (void*)MoodState.GetData(), MoodState.Num() * sizeof(float) },
+		{ (void*)BlinkBound.GetData(), BlinkBound.Num() * sizeof(int64) },
+		{ (void*)BlinkSel.GetData(), BlinkSel.Num() * sizeof(int64) },
+		{ (void*)Step.GetData(), Step.Num() * sizeof(int64) }
+	};
+#else
 	const TArray<FTensorBindingCPU> Inputs = {
 		{ (void*)AudioBuffer.GetData(), AudioBuffer.Num() * sizeof(float) },
 		{ (void*)CurveValues.GetData(), CurveValues.Num() * sizeof(float) },
@@ -238,6 +285,7 @@ bool FTryllMetaHumanLipSyncSolver::RunHop(TMap<FString, float>& OutRawControls)
 		{ (void*)CurveValues.GetData(), CurveValues.Num() * sizeof(float) },
 		{ (void*)Step.GetData(), Step.Num() * sizeof(int64) }
 	};
+#endif
 
 	if (Model->RunSync(Inputs, Outputs) != EResultStatus::Ok)
 	{

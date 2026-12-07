@@ -35,4 +35,10 @@ MakeStringOpt(flatbuffers::FlatBufferBuilder& fbb, std::string_view sv)
 // ── Request-id extraction ─────────────────────────────────────────────────────
 // ExtractRequestId is generated from the schema; it already wraps itself in
 // namespace Tryll, so it is included after the block above is closed.
+#if defined(__UNREAL__)
+// Unreal keeps the header in the module's Private/Generated folder, which is itself an
+// include path. "generated/..." would reach it only where the file system ignores case.
+#include "RequestId.gen.h"
+#else
 #include "generated/RequestId.gen.h"
+#endif

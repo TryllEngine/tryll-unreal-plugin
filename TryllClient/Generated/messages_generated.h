@@ -279,6 +279,10 @@ struct TtsCapabilitiesInfo;
 struct TtsCapabilitiesInfoBuilder;
 struct TtsCapabilitiesInfoT;
 
+struct TtsEmotionInfo;
+struct TtsEmotionInfoBuilder;
+struct TtsEmotionInfoT;
+
 struct ListModelsRequest;
 struct ListModelsRequestBuilder;
 struct ListModelsRequestT;
@@ -306,6 +310,22 @@ struct UnloadModelRequestT;
 struct DeleteModelRequest;
 struct DeleteModelRequestBuilder;
 struct DeleteModelRequestT;
+
+struct ImportLingotionPackRequest;
+struct ImportLingotionPackRequestBuilder;
+struct ImportLingotionPackRequestT;
+
+struct ImportLingotionPackResponse;
+struct ImportLingotionPackResponseBuilder;
+struct ImportLingotionPackResponseT;
+
+struct GetLingotionStatusRequest;
+struct GetLingotionStatusRequestBuilder;
+struct GetLingotionStatusRequestT;
+
+struct GetLingotionStatusResponse;
+struct GetLingotionStatusResponseBuilder;
+struct GetLingotionStatusResponseT;
 
 struct DownloadProgress;
 struct DownloadProgressBuilder;
@@ -673,6 +693,8 @@ bool operator==(const TtsInlineTagInfoT &lhs, const TtsInlineTagInfoT &rhs);
 bool operator!=(const TtsInlineTagInfoT &lhs, const TtsInlineTagInfoT &rhs);
 bool operator==(const TtsCapabilitiesInfoT &lhs, const TtsCapabilitiesInfoT &rhs);
 bool operator!=(const TtsCapabilitiesInfoT &lhs, const TtsCapabilitiesInfoT &rhs);
+bool operator==(const TtsEmotionInfoT &lhs, const TtsEmotionInfoT &rhs);
+bool operator!=(const TtsEmotionInfoT &lhs, const TtsEmotionInfoT &rhs);
 bool operator==(const ListModelsRequestT &lhs, const ListModelsRequestT &rhs);
 bool operator!=(const ListModelsRequestT &lhs, const ListModelsRequestT &rhs);
 bool operator==(const ListModelsResponseT &lhs, const ListModelsResponseT &rhs);
@@ -687,6 +709,14 @@ bool operator==(const UnloadModelRequestT &lhs, const UnloadModelRequestT &rhs);
 bool operator!=(const UnloadModelRequestT &lhs, const UnloadModelRequestT &rhs);
 bool operator==(const DeleteModelRequestT &lhs, const DeleteModelRequestT &rhs);
 bool operator!=(const DeleteModelRequestT &lhs, const DeleteModelRequestT &rhs);
+bool operator==(const ImportLingotionPackRequestT &lhs, const ImportLingotionPackRequestT &rhs);
+bool operator!=(const ImportLingotionPackRequestT &lhs, const ImportLingotionPackRequestT &rhs);
+bool operator==(const ImportLingotionPackResponseT &lhs, const ImportLingotionPackResponseT &rhs);
+bool operator!=(const ImportLingotionPackResponseT &lhs, const ImportLingotionPackResponseT &rhs);
+bool operator==(const GetLingotionStatusRequestT &lhs, const GetLingotionStatusRequestT &rhs);
+bool operator!=(const GetLingotionStatusRequestT &lhs, const GetLingotionStatusRequestT &rhs);
+bool operator==(const GetLingotionStatusResponseT &lhs, const GetLingotionStatusResponseT &rhs);
+bool operator!=(const GetLingotionStatusResponseT &lhs, const GetLingotionStatusResponseT &rhs);
 bool operator==(const DownloadProgressT &lhs, const DownloadProgressT &rhs);
 bool operator!=(const DownloadProgressT &lhs, const DownloadProgressT &rhs);
 bool operator==(const DownloadCompleteT &lhs, const DownloadCompleteT &rhs);
@@ -1481,6 +1511,46 @@ inline const char *EnumNameModelStatus(ModelStatus e) {
   return EnumNamesModelStatus()[index];
 }
 
+/// Result of verifying the project's Lingotion licence key.
+enum LingotionLicenceStatus : uint8_t {
+  LingotionLicenceStatus_NotSet = 0,
+  LingotionLicenceStatus_Pending = 1,
+  LingotionLicenceStatus_Valid = 2,
+  LingotionLicenceStatus_Invalid = 3,
+  LingotionLicenceStatus_Unknown = 4,
+  LingotionLicenceStatus_MIN = LingotionLicenceStatus_NotSet,
+  LingotionLicenceStatus_MAX = LingotionLicenceStatus_Unknown
+};
+
+inline const LingotionLicenceStatus (&EnumValuesLingotionLicenceStatus())[5] {
+  static const LingotionLicenceStatus values[] = {
+    LingotionLicenceStatus_NotSet,
+    LingotionLicenceStatus_Pending,
+    LingotionLicenceStatus_Valid,
+    LingotionLicenceStatus_Invalid,
+    LingotionLicenceStatus_Unknown
+  };
+  return values;
+}
+
+inline const char * const *EnumNamesLingotionLicenceStatus() {
+  static const char * const names[6] = {
+    "NotSet",
+    "Pending",
+    "Valid",
+    "Invalid",
+    "Unknown",
+    nullptr
+  };
+  return names;
+}
+
+inline const char *EnumNameLingotionLicenceStatus(LingotionLicenceStatus e) {
+  if (::flatbuffers::IsOutRange(e, LingotionLicenceStatus_NotSet, LingotionLicenceStatus_Unknown)) return "";
+  const size_t index = static_cast<size_t>(e);
+  return EnumNamesLingotionLicenceStatus()[index];
+}
+
 /// Oculus 15-viseme set — the de-facto runtime standard (VRChat, OVRLipSync).
 /// Identifiers match the published Oculus names, including mixed case.
 enum WireViseme : uint8_t {
@@ -1714,11 +1784,15 @@ enum MessageBody : uint8_t {
   MessageBody_TtsVisemeFrame = 94,
   MessageBody_SetAgentVoiceRequest = 95,
   MessageBody_SetAgentDeliveryModeRequest = 96,
+  MessageBody_ImportLingotionPackRequest = 97,
+  MessageBody_ImportLingotionPackResponse = 98,
+  MessageBody_GetLingotionStatusRequest = 99,
+  MessageBody_GetLingotionStatusResponse = 100,
   MessageBody_MIN = MessageBody_NONE,
-  MessageBody_MAX = MessageBody_SetAgentDeliveryModeRequest
+  MessageBody_MAX = MessageBody_GetLingotionStatusResponse
 };
 
-inline const MessageBody (&EnumValuesMessageBody())[97] {
+inline const MessageBody (&EnumValuesMessageBody())[101] {
   static const MessageBody values[] = {
     MessageBody_NONE,
     MessageBody_ConnectionReady,
@@ -1816,13 +1890,17 @@ inline const MessageBody (&EnumValuesMessageBody())[97] {
     MessageBody_LoadDialogResponse,
     MessageBody_TtsVisemeFrame,
     MessageBody_SetAgentVoiceRequest,
-    MessageBody_SetAgentDeliveryModeRequest
+    MessageBody_SetAgentDeliveryModeRequest,
+    MessageBody_ImportLingotionPackRequest,
+    MessageBody_ImportLingotionPackResponse,
+    MessageBody_GetLingotionStatusRequest,
+    MessageBody_GetLingotionStatusResponse
   };
   return values;
 }
 
 inline const char * const *EnumNamesMessageBody() {
-  static const char * const names[98] = {
+  static const char * const names[102] = {
     "NONE",
     "ConnectionReady",
     "CreateSessionRequest",
@@ -1920,13 +1998,17 @@ inline const char * const *EnumNamesMessageBody() {
     "TtsVisemeFrame",
     "SetAgentVoiceRequest",
     "SetAgentDeliveryModeRequest",
+    "ImportLingotionPackRequest",
+    "ImportLingotionPackResponse",
+    "GetLingotionStatusRequest",
+    "GetLingotionStatusResponse",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameMessageBody(MessageBody e) {
-  if (::flatbuffers::IsOutRange(e, MessageBody_NONE, MessageBody_SetAgentDeliveryModeRequest)) return "";
+  if (::flatbuffers::IsOutRange(e, MessageBody_NONE, MessageBody_GetLingotionStatusResponse)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesMessageBody()[index];
 }
@@ -2319,6 +2401,22 @@ template<> struct MessageBodyTraits<Tryll::SetAgentDeliveryModeRequest> {
   static const MessageBody enum_value = MessageBody_SetAgentDeliveryModeRequest;
 };
 
+template<> struct MessageBodyTraits<Tryll::ImportLingotionPackRequest> {
+  static const MessageBody enum_value = MessageBody_ImportLingotionPackRequest;
+};
+
+template<> struct MessageBodyTraits<Tryll::ImportLingotionPackResponse> {
+  static const MessageBody enum_value = MessageBody_ImportLingotionPackResponse;
+};
+
+template<> struct MessageBodyTraits<Tryll::GetLingotionStatusRequest> {
+  static const MessageBody enum_value = MessageBody_GetLingotionStatusRequest;
+};
+
+template<> struct MessageBodyTraits<Tryll::GetLingotionStatusResponse> {
+  static const MessageBody enum_value = MessageBody_GetLingotionStatusResponse;
+};
+
 template<typename T> struct MessageBodyUnionTraits {
   static const MessageBody enum_value = MessageBody_NONE;
 };
@@ -2705,6 +2803,22 @@ template<> struct MessageBodyUnionTraits<Tryll::SetAgentVoiceRequestT> {
 
 template<> struct MessageBodyUnionTraits<Tryll::SetAgentDeliveryModeRequestT> {
   static const MessageBody enum_value = MessageBody_SetAgentDeliveryModeRequest;
+};
+
+template<> struct MessageBodyUnionTraits<Tryll::ImportLingotionPackRequestT> {
+  static const MessageBody enum_value = MessageBody_ImportLingotionPackRequest;
+};
+
+template<> struct MessageBodyUnionTraits<Tryll::ImportLingotionPackResponseT> {
+  static const MessageBody enum_value = MessageBody_ImportLingotionPackResponse;
+};
+
+template<> struct MessageBodyUnionTraits<Tryll::GetLingotionStatusRequestT> {
+  static const MessageBody enum_value = MessageBody_GetLingotionStatusRequest;
+};
+
+template<> struct MessageBodyUnionTraits<Tryll::GetLingotionStatusResponseT> {
+  static const MessageBody enum_value = MessageBody_GetLingotionStatusResponse;
 };
 
 struct MessageBodyUnion {
@@ -3505,6 +3619,38 @@ struct MessageBodyUnion {
     return type == MessageBody_SetAgentDeliveryModeRequest ?
       reinterpret_cast<const Tryll::SetAgentDeliveryModeRequestT *>(value) : nullptr;
   }
+  Tryll::ImportLingotionPackRequestT *AsImportLingotionPackRequest() {
+    return type == MessageBody_ImportLingotionPackRequest ?
+      reinterpret_cast<Tryll::ImportLingotionPackRequestT *>(value) : nullptr;
+  }
+  const Tryll::ImportLingotionPackRequestT *AsImportLingotionPackRequest() const {
+    return type == MessageBody_ImportLingotionPackRequest ?
+      reinterpret_cast<const Tryll::ImportLingotionPackRequestT *>(value) : nullptr;
+  }
+  Tryll::ImportLingotionPackResponseT *AsImportLingotionPackResponse() {
+    return type == MessageBody_ImportLingotionPackResponse ?
+      reinterpret_cast<Tryll::ImportLingotionPackResponseT *>(value) : nullptr;
+  }
+  const Tryll::ImportLingotionPackResponseT *AsImportLingotionPackResponse() const {
+    return type == MessageBody_ImportLingotionPackResponse ?
+      reinterpret_cast<const Tryll::ImportLingotionPackResponseT *>(value) : nullptr;
+  }
+  Tryll::GetLingotionStatusRequestT *AsGetLingotionStatusRequest() {
+    return type == MessageBody_GetLingotionStatusRequest ?
+      reinterpret_cast<Tryll::GetLingotionStatusRequestT *>(value) : nullptr;
+  }
+  const Tryll::GetLingotionStatusRequestT *AsGetLingotionStatusRequest() const {
+    return type == MessageBody_GetLingotionStatusRequest ?
+      reinterpret_cast<const Tryll::GetLingotionStatusRequestT *>(value) : nullptr;
+  }
+  Tryll::GetLingotionStatusResponseT *AsGetLingotionStatusResponse() {
+    return type == MessageBody_GetLingotionStatusResponse ?
+      reinterpret_cast<Tryll::GetLingotionStatusResponseT *>(value) : nullptr;
+  }
+  const Tryll::GetLingotionStatusResponseT *AsGetLingotionStatusResponse() const {
+    return type == MessageBody_GetLingotionStatusResponse ?
+      reinterpret_cast<const Tryll::GetLingotionStatusResponseT *>(value) : nullptr;
+  }
 };
 
 
@@ -3897,6 +4043,22 @@ inline bool operator==(const MessageBodyUnion &lhs, const MessageBodyUnion &rhs)
     case MessageBody_SetAgentDeliveryModeRequest: {
       return *(reinterpret_cast<const Tryll::SetAgentDeliveryModeRequestT *>(lhs.value)) ==
              *(reinterpret_cast<const Tryll::SetAgentDeliveryModeRequestT *>(rhs.value));
+    }
+    case MessageBody_ImportLingotionPackRequest: {
+      return *(reinterpret_cast<const Tryll::ImportLingotionPackRequestT *>(lhs.value)) ==
+             *(reinterpret_cast<const Tryll::ImportLingotionPackRequestT *>(rhs.value));
+    }
+    case MessageBody_ImportLingotionPackResponse: {
+      return *(reinterpret_cast<const Tryll::ImportLingotionPackResponseT *>(lhs.value)) ==
+             *(reinterpret_cast<const Tryll::ImportLingotionPackResponseT *>(rhs.value));
+    }
+    case MessageBody_GetLingotionStatusRequest: {
+      return *(reinterpret_cast<const Tryll::GetLingotionStatusRequestT *>(lhs.value)) ==
+             *(reinterpret_cast<const Tryll::GetLingotionStatusRequestT *>(rhs.value));
+    }
+    case MessageBody_GetLingotionStatusResponse: {
+      return *(reinterpret_cast<const Tryll::GetLingotionStatusResponseT *>(lhs.value)) ==
+             *(reinterpret_cast<const Tryll::GetLingotionStatusResponseT *>(rhs.value));
     }
     default: {
       return false;
@@ -5333,6 +5495,8 @@ struct CreateSessionRequestT : public ::flatbuffers::NativeTable {
   std::string game_name{};
   std::string locale{};
   std::unique_ptr<Tryll::SessionModelConfigT> model_config{};
+  std::string client_runtime{};
+  std::string client_platform{};
   CreateSessionRequestT() = default;
   CreateSessionRequestT(const CreateSessionRequestT &o);
   CreateSessionRequestT(CreateSessionRequestT&&) FLATBUFFERS_NOEXCEPT = default;
@@ -5352,14 +5516,16 @@ struct CreateSessionRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tab
     VT_REQUEST_ID = 4,
     VT_GAME_NAME = 6,
     VT_LOCALE = 8,
-    VT_MODEL_CONFIG = 10
+    VT_MODEL_CONFIG = 10,
+    VT_CLIENT_RUNTIME = 12,
+    VT_CLIENT_PLATFORM = 14
   };
   uint64_t request_id() const {
     return GetField<uint64_t>(VT_REQUEST_ID, 0);
   }
   /// Identifies the integration (e.g. "test-chat", "qa-and-eval", "<partner-game>").
-  /// Used for telemetry grouping.  Nullable — omitting it is valid for backward
-  /// compatibility; the server will default to "unknown" when telemetry is enabled.
+  /// Logs and the dev monitor only — not a PostHog property. Nullable; the
+  /// server defaults an empty value to the launcher project name, then "unknown".
   const ::flatbuffers::String *game_name() const {
     return GetPointer<const ::flatbuffers::String *>(VT_GAME_NAME);
   }
@@ -5394,6 +5560,20 @@ struct CreateSessionRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tab
   const Tryll::SessionModelConfig *model_config() const {
     return GetPointer<const Tryll::SessionModelConfig *>(VT_MODEL_CONFIG);
   }
+  /// Which SDK opened this session: "unity", "unreal", "cpp", or "python".
+  /// Empty or omitted stays "unknown". Any other token is stored as "other".
+  /// Filled by the SDK, not by game code. This is not the process that
+  /// started the server.
+  const ::flatbuffers::String *client_runtime() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_CLIENT_RUNTIME);
+  }
+  /// OS the connecting client is running on: "windows", "macos", "linux",
+  /// "android", "ios", "tvos", or "webgl". Empty or omitted stays "unknown".
+  /// Any other token is stored as "other". The editor reports its host OS,
+  /// not the selected build target.
+  const ::flatbuffers::String *client_platform() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_CLIENT_PLATFORM);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint64_t>(verifier, VT_REQUEST_ID, 8) &&
@@ -5403,6 +5583,10 @@ struct CreateSessionRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tab
            verifier.VerifyString(locale()) &&
            VerifyOffset(verifier, VT_MODEL_CONFIG) &&
            verifier.VerifyTable(model_config()) &&
+           VerifyOffset(verifier, VT_CLIENT_RUNTIME) &&
+           verifier.VerifyString(client_runtime()) &&
+           VerifyOffset(verifier, VT_CLIENT_PLATFORM) &&
+           verifier.VerifyString(client_platform()) &&
            verifier.EndTable();
   }
   CreateSessionRequestT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
@@ -5426,6 +5610,12 @@ struct CreateSessionRequestBuilder {
   void add_model_config(::flatbuffers::Offset<Tryll::SessionModelConfig> model_config) {
     fbb_.AddOffset(CreateSessionRequest::VT_MODEL_CONFIG, model_config);
   }
+  void add_client_runtime(::flatbuffers::Offset<::flatbuffers::String> client_runtime) {
+    fbb_.AddOffset(CreateSessionRequest::VT_CLIENT_RUNTIME, client_runtime);
+  }
+  void add_client_platform(::flatbuffers::Offset<::flatbuffers::String> client_platform) {
+    fbb_.AddOffset(CreateSessionRequest::VT_CLIENT_PLATFORM, client_platform);
+  }
   explicit CreateSessionRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -5442,9 +5632,13 @@ inline ::flatbuffers::Offset<CreateSessionRequest> CreateCreateSessionRequest(
     uint64_t request_id = 0,
     ::flatbuffers::Offset<::flatbuffers::String> game_name = 0,
     ::flatbuffers::Offset<::flatbuffers::String> locale = 0,
-    ::flatbuffers::Offset<Tryll::SessionModelConfig> model_config = 0) {
+    ::flatbuffers::Offset<Tryll::SessionModelConfig> model_config = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> client_runtime = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> client_platform = 0) {
   CreateSessionRequestBuilder builder_(_fbb);
   builder_.add_request_id(request_id);
+  builder_.add_client_platform(client_platform);
+  builder_.add_client_runtime(client_runtime);
   builder_.add_model_config(model_config);
   builder_.add_locale(locale);
   builder_.add_game_name(game_name);
@@ -5456,15 +5650,21 @@ inline ::flatbuffers::Offset<CreateSessionRequest> CreateCreateSessionRequestDir
     uint64_t request_id = 0,
     const char *game_name = nullptr,
     const char *locale = nullptr,
-    ::flatbuffers::Offset<Tryll::SessionModelConfig> model_config = 0) {
+    ::flatbuffers::Offset<Tryll::SessionModelConfig> model_config = 0,
+    const char *client_runtime = nullptr,
+    const char *client_platform = nullptr) {
   auto game_name__ = game_name ? _fbb.CreateString(game_name) : 0;
   auto locale__ = locale ? _fbb.CreateString(locale) : 0;
+  auto client_runtime__ = client_runtime ? _fbb.CreateString(client_runtime) : 0;
+  auto client_platform__ = client_platform ? _fbb.CreateString(client_platform) : 0;
   return Tryll::CreateCreateSessionRequest(
       _fbb,
       request_id,
       game_name__,
       locale__,
-      model_config);
+      model_config,
+      client_runtime__,
+      client_platform__);
 }
 
 ::flatbuffers::Offset<CreateSessionRequest> CreateCreateSessionRequest(::flatbuffers::FlatBufferBuilder &_fbb, const CreateSessionRequestT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
@@ -9867,6 +10067,8 @@ struct ModelInfoT : public ::flatbuffers::NativeTable {
   std::vector<std::string> languages{};
   std::vector<std::unique_ptr<Tryll::ModelDependencyT>> dependencies{};
   std::unique_ptr<Tryll::TtsCapabilitiesInfoT> tts_capabilities{};
+  std::string provider{};
+  uint64_t footprint_bytes = 0;
   ModelInfoT() = default;
   ModelInfoT(const ModelInfoT &o);
   ModelInfoT(ModelInfoT&&) FLATBUFFERS_NOEXCEPT = default;
@@ -9893,7 +10095,9 @@ struct ModelInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_TOOL_CALL_SUPPORT = 28,
     VT_LANGUAGES = 30,
     VT_DEPENDENCIES = 32,
-    VT_TTS_CAPABILITIES = 34
+    VT_TTS_CAPABILITIES = 34,
+    VT_PROVIDER = 36,
+    VT_FOOTPRINT_BYTES = 38
   };
   const ::flatbuffers::String *name() const {
     return GetPointer<const ::flatbuffers::String *>(VT_NAME);
@@ -9943,6 +10147,12 @@ struct ModelInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Tryll::TtsCapabilitiesInfo *tts_capabilities() const {
     return GetPointer<const Tryll::TtsCapabilitiesInfo *>(VT_TTS_CAPABILITIES);
   }
+  const ::flatbuffers::String *provider() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_PROVIDER);
+  }
+  uint64_t footprint_bytes() const {
+    return GetField<uint64_t>(VT_FOOTPRINT_BYTES, 0);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyOffset(verifier, VT_NAME) &&
@@ -9977,6 +10187,9 @@ struct ModelInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            verifier.VerifyVectorOfTables(dependencies()) &&
            VerifyOffset(verifier, VT_TTS_CAPABILITIES) &&
            verifier.VerifyTable(tts_capabilities()) &&
+           VerifyOffset(verifier, VT_PROVIDER) &&
+           verifier.VerifyString(provider()) &&
+           VerifyField<uint64_t>(verifier, VT_FOOTPRINT_BYTES, 8) &&
            verifier.EndTable();
   }
   ModelInfoT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
@@ -10036,6 +10249,12 @@ struct ModelInfoBuilder {
   void add_tts_capabilities(::flatbuffers::Offset<Tryll::TtsCapabilitiesInfo> tts_capabilities) {
     fbb_.AddOffset(ModelInfo::VT_TTS_CAPABILITIES, tts_capabilities);
   }
+  void add_provider(::flatbuffers::Offset<::flatbuffers::String> provider) {
+    fbb_.AddOffset(ModelInfo::VT_PROVIDER, provider);
+  }
+  void add_footprint_bytes(uint64_t footprint_bytes) {
+    fbb_.AddElement<uint64_t>(ModelInfo::VT_FOOTPRINT_BYTES, footprint_bytes, 0);
+  }
   explicit ModelInfoBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -10064,9 +10283,13 @@ inline ::flatbuffers::Offset<ModelInfo> CreateModelInfo(
     ::flatbuffers::Offset<::flatbuffers::String> tool_call_support = 0,
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<::flatbuffers::String>>> languages = 0,
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Tryll::ModelDependency>>> dependencies = 0,
-    ::flatbuffers::Offset<Tryll::TtsCapabilitiesInfo> tts_capabilities = 0) {
+    ::flatbuffers::Offset<Tryll::TtsCapabilitiesInfo> tts_capabilities = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> provider = 0,
+    uint64_t footprint_bytes = 0) {
   ModelInfoBuilder builder_(_fbb);
+  builder_.add_footprint_bytes(footprint_bytes);
   builder_.add_size_bytes(size_bytes);
+  builder_.add_provider(provider);
   builder_.add_tts_capabilities(tts_capabilities);
   builder_.add_dependencies(dependencies);
   builder_.add_languages(languages);
@@ -10102,7 +10325,9 @@ inline ::flatbuffers::Offset<ModelInfo> CreateModelInfoDirect(
     const char *tool_call_support = nullptr,
     const std::vector<::flatbuffers::Offset<::flatbuffers::String>> *languages = nullptr,
     const std::vector<::flatbuffers::Offset<Tryll::ModelDependency>> *dependencies = nullptr,
-    ::flatbuffers::Offset<Tryll::TtsCapabilitiesInfo> tts_capabilities = 0) {
+    ::flatbuffers::Offset<Tryll::TtsCapabilitiesInfo> tts_capabilities = 0,
+    const char *provider = nullptr,
+    uint64_t footprint_bytes = 0) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   auto huggingface_repo__ = huggingface_repo ? _fbb.CreateString(huggingface_repo) : 0;
   auto model_type__ = model_type ? _fbb.CreateString(model_type) : 0;
@@ -10114,6 +10339,7 @@ inline ::flatbuffers::Offset<ModelInfo> CreateModelInfoDirect(
   auto tool_call_support__ = tool_call_support ? _fbb.CreateString(tool_call_support) : 0;
   auto languages__ = languages ? _fbb.CreateVector<::flatbuffers::Offset<::flatbuffers::String>>(*languages) : 0;
   auto dependencies__ = dependencies ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::ModelDependency>>(*dependencies) : 0;
+  auto provider__ = provider ? _fbb.CreateString(provider) : 0;
   return Tryll::CreateModelInfo(
       _fbb,
       name__,
@@ -10131,7 +10357,9 @@ inline ::flatbuffers::Offset<ModelInfo> CreateModelInfoDirect(
       tool_call_support__,
       languages__,
       dependencies__,
-      tts_capabilities);
+      tts_capabilities,
+      provider__,
+      footprint_bytes);
 }
 
 ::flatbuffers::Offset<ModelInfo> CreateModelInfo(::flatbuffers::FlatBufferBuilder &_fbb, const ModelInfoT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
@@ -10482,6 +10710,8 @@ struct TtsCapabilitiesInfoT : public ::flatbuffers::NativeTable {
   std::vector<std::unique_ptr<Tryll::TtsInlineTagInfoT>> inline_tags{};
   bool expressiveness = false;
   int32_t num_speakers = 0;
+  bool loudness = false;
+  std::vector<std::unique_ptr<Tryll::TtsEmotionInfoT>> emotions{};
   TtsCapabilitiesInfoT() = default;
   TtsCapabilitiesInfoT(const TtsCapabilitiesInfoT &o);
   TtsCapabilitiesInfoT(TtsCapabilitiesInfoT&&) FLATBUFFERS_NOEXCEPT = default;
@@ -10501,7 +10731,9 @@ struct TtsCapabilitiesInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tabl
     VT_VOICE_PRESETS = 14,
     VT_INLINE_TAGS = 16,
     VT_EXPRESSIVENESS = 18,
-    VT_NUM_SPEAKERS = 20
+    VT_NUM_SPEAKERS = 20,
+    VT_LOUDNESS = 22,
+    VT_EMOTIONS = 24
   };
   bool voice_description() const {
     return GetField<uint8_t>(VT_VOICE_DESCRIPTION, 0) != 0;
@@ -10533,6 +10765,15 @@ struct TtsCapabilitiesInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tabl
   int32_t num_speakers() const {
     return GetField<int32_t>(VT_NUM_SPEAKERS, 0);
   }
+  /// Accepts VoiceProfile.loudness / DeliveryMode.loudness_scale (Lingotion).
+  bool loudness() const {
+    return GetField<uint8_t>(VT_LOUDNESS, 0) != 0;
+  }
+  /// Named emotions a delivery mode may set (DeliveryMode.emotion). Empty when
+  /// the model has no emotion control.
+  const ::flatbuffers::Vector<::flatbuffers::Offset<Tryll::TtsEmotionInfo>> *emotions() const {
+    return GetPointer<const ::flatbuffers::Vector<::flatbuffers::Offset<Tryll::TtsEmotionInfo>> *>(VT_EMOTIONS);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint8_t>(verifier, VT_VOICE_DESCRIPTION, 1) &&
@@ -10548,6 +10789,10 @@ struct TtsCapabilitiesInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tabl
            verifier.VerifyVectorOfTables(inline_tags()) &&
            VerifyField<uint8_t>(verifier, VT_EXPRESSIVENESS, 1) &&
            VerifyField<int32_t>(verifier, VT_NUM_SPEAKERS, 4) &&
+           VerifyField<uint8_t>(verifier, VT_LOUDNESS, 1) &&
+           VerifyOffset(verifier, VT_EMOTIONS) &&
+           verifier.VerifyVector(emotions()) &&
+           verifier.VerifyVectorOfTables(emotions()) &&
            verifier.EndTable();
   }
   TtsCapabilitiesInfoT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
@@ -10586,6 +10831,12 @@ struct TtsCapabilitiesInfoBuilder {
   void add_num_speakers(int32_t num_speakers) {
     fbb_.AddElement<int32_t>(TtsCapabilitiesInfo::VT_NUM_SPEAKERS, num_speakers, 0);
   }
+  void add_loudness(bool loudness) {
+    fbb_.AddElement<uint8_t>(TtsCapabilitiesInfo::VT_LOUDNESS, static_cast<uint8_t>(loudness), 0);
+  }
+  void add_emotions(::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Tryll::TtsEmotionInfo>>> emotions) {
+    fbb_.AddOffset(TtsCapabilitiesInfo::VT_EMOTIONS, emotions);
+  }
   explicit TtsCapabilitiesInfoBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -10607,11 +10858,15 @@ inline ::flatbuffers::Offset<TtsCapabilitiesInfo> CreateTtsCapabilitiesInfo(
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Tryll::TtsVoicePresetInfo>>> voice_presets = 0,
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Tryll::TtsInlineTagInfo>>> inline_tags = 0,
     bool expressiveness = false,
-    int32_t num_speakers = 0) {
+    int32_t num_speakers = 0,
+    bool loudness = false,
+    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Tryll::TtsEmotionInfo>>> emotions = 0) {
   TtsCapabilitiesInfoBuilder builder_(_fbb);
+  builder_.add_emotions(emotions);
   builder_.add_num_speakers(num_speakers);
   builder_.add_inline_tags(inline_tags);
   builder_.add_voice_presets(voice_presets);
+  builder_.add_loudness(loudness);
   builder_.add_expressiveness(expressiveness);
   builder_.add_language_per_call(language_per_call);
   builder_.add_speed(speed);
@@ -10631,9 +10886,12 @@ inline ::flatbuffers::Offset<TtsCapabilitiesInfo> CreateTtsCapabilitiesInfoDirec
     const std::vector<::flatbuffers::Offset<Tryll::TtsVoicePresetInfo>> *voice_presets = nullptr,
     const std::vector<::flatbuffers::Offset<Tryll::TtsInlineTagInfo>> *inline_tags = nullptr,
     bool expressiveness = false,
-    int32_t num_speakers = 0) {
+    int32_t num_speakers = 0,
+    bool loudness = false,
+    const std::vector<::flatbuffers::Offset<Tryll::TtsEmotionInfo>> *emotions = nullptr) {
   auto voice_presets__ = voice_presets ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::TtsVoicePresetInfo>>(*voice_presets) : 0;
   auto inline_tags__ = inline_tags ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::TtsInlineTagInfo>>(*inline_tags) : 0;
+  auto emotions__ = emotions ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::TtsEmotionInfo>>(*emotions) : 0;
   return Tryll::CreateTtsCapabilitiesInfo(
       _fbb,
       voice_description,
@@ -10644,10 +10902,90 @@ inline ::flatbuffers::Offset<TtsCapabilitiesInfo> CreateTtsCapabilitiesInfoDirec
       voice_presets__,
       inline_tags__,
       expressiveness,
-      num_speakers);
+      num_speakers,
+      loudness,
+      emotions__);
 }
 
 ::flatbuffers::Offset<TtsCapabilitiesInfo> CreateTtsCapabilitiesInfo(::flatbuffers::FlatBufferBuilder &_fbb, const TtsCapabilitiesInfoT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+
+struct TtsEmotionInfoT : public ::flatbuffers::NativeTable {
+  typedef TtsEmotionInfo TableType;
+  std::string name{};
+  std::string guide{};
+};
+
+/// One emotion a TTS model accepts. `guide` describes it for the person choosing.
+struct TtsEmotionInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef TtsEmotionInfoT NativeTableType;
+  typedef TtsEmotionInfoBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_NAME = 4,
+    VT_GUIDE = 6
+  };
+  const ::flatbuffers::String *name() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_NAME);
+  }
+  const ::flatbuffers::String *guide() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_GUIDE);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyOffset(verifier, VT_NAME) &&
+           verifier.VerifyString(name()) &&
+           VerifyOffset(verifier, VT_GUIDE) &&
+           verifier.VerifyString(guide()) &&
+           verifier.EndTable();
+  }
+  TtsEmotionInfoT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  void UnPackTo(TtsEmotionInfoT *_o, const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  static ::flatbuffers::Offset<TtsEmotionInfo> Pack(::flatbuffers::FlatBufferBuilder &_fbb, const TtsEmotionInfoT* _o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+};
+
+struct TtsEmotionInfoBuilder {
+  typedef TtsEmotionInfo Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_name(::flatbuffers::Offset<::flatbuffers::String> name) {
+    fbb_.AddOffset(TtsEmotionInfo::VT_NAME, name);
+  }
+  void add_guide(::flatbuffers::Offset<::flatbuffers::String> guide) {
+    fbb_.AddOffset(TtsEmotionInfo::VT_GUIDE, guide);
+  }
+  explicit TtsEmotionInfoBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<TtsEmotionInfo> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<TtsEmotionInfo>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<TtsEmotionInfo> CreateTtsEmotionInfo(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    ::flatbuffers::Offset<::flatbuffers::String> name = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> guide = 0) {
+  TtsEmotionInfoBuilder builder_(_fbb);
+  builder_.add_guide(guide);
+  builder_.add_name(name);
+  return builder_.Finish();
+}
+
+inline ::flatbuffers::Offset<TtsEmotionInfo> CreateTtsEmotionInfoDirect(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    const char *name = nullptr,
+    const char *guide = nullptr) {
+  auto name__ = name ? _fbb.CreateString(name) : 0;
+  auto guide__ = guide ? _fbb.CreateString(guide) : 0;
+  return Tryll::CreateTtsEmotionInfo(
+      _fbb,
+      name__,
+      guide__);
+}
+
+::flatbuffers::Offset<TtsEmotionInfo> CreateTtsEmotionInfo(::flatbuffers::FlatBufferBuilder &_fbb, const TtsEmotionInfoT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
 
 struct ListModelsRequestT : public ::flatbuffers::NativeTable {
   typedef ListModelsRequest TableType;
@@ -11012,8 +11350,8 @@ struct LoadModelResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table 
   Tryll::MemoryPlacement placement_resolved() const {
     return static_cast<Tryll::MemoryPlacement>(GetField<uint8_t>(VT_PLACEMENT_RESOLVED, 0));
   }
-  /// Backend that served the load: "vulkan" | "cuda" | "rocm" | "cpu" for
-  /// llama.cpp, or the ONNX Runtime provider for Sherpa. Read-only — a client
+  /// Backend that served the load: "vulkan" | "cuda" | "rocm" | "metal" |
+  /// "cpu" for llama.cpp, or the ONNX Runtime provider for Sherpa. Read-only — a client
   /// never chooses this. Which GPU API is available is a host decision: it is
   /// process-wide and one-shot for llama.cpp and compile-time for Sherpa.
   /// Empty when the load did not resolve a backend.
@@ -11169,7 +11507,10 @@ struct DeleteModelRequestT : public ::flatbuffers::NativeTable {
 };
 
 /// Delete a downloaded model's files from disk and drop its downloads.json entry.
-/// No-op (still Ack) if the model is not on disk. Responds with Ack.
+/// No-op (still Ack) if the model is not on disk. For a Lingotion voice
+/// (ModelInfo.provider "lingotion") it deletes the voice from the Lingotion
+/// folder and removes the model from the list; files other voices still need
+/// are kept. Responds with Ack.
 struct DeleteModelRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef DeleteModelRequestT NativeTableType;
   typedef DeleteModelRequestBuilder Builder;
@@ -11238,6 +11579,361 @@ inline ::flatbuffers::Offset<DeleteModelRequest> CreateDeleteModelRequestDirect(
 }
 
 ::flatbuffers::Offset<DeleteModelRequest> CreateDeleteModelRequest(::flatbuffers::FlatBufferBuilder &_fbb, const DeleteModelRequestT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+
+struct ImportLingotionPackRequestT : public ::flatbuffers::NativeTable {
+  typedef ImportLingotionPackRequest TableType;
+  uint64_t request_id = 0;
+  std::string pack_path{};
+};
+
+/// Import a `.lingotion` voice pack into the project's Lingotion folder. Each
+/// voice and size in the pack becomes a TTS model named
+/// `Lingotion: <voice> (<size>)`, listed by ListModels at once (no restart).
+/// `pack_path` is a path on the server's machine. Refused in Client Prod (6009)
+/// and when Lingotion is unavailable (6010); a pack Lingotion rejects is 6011.
+struct ImportLingotionPackRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef ImportLingotionPackRequestT NativeTableType;
+  typedef ImportLingotionPackRequestBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_REQUEST_ID = 4,
+    VT_PACK_PATH = 6
+  };
+  uint64_t request_id() const {
+    return GetField<uint64_t>(VT_REQUEST_ID, 0);
+  }
+  const ::flatbuffers::String *pack_path() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_PACK_PATH);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<uint64_t>(verifier, VT_REQUEST_ID, 8) &&
+           VerifyOffsetRequired(verifier, VT_PACK_PATH) &&
+           verifier.VerifyString(pack_path()) &&
+           verifier.EndTable();
+  }
+  ImportLingotionPackRequestT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  void UnPackTo(ImportLingotionPackRequestT *_o, const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  static ::flatbuffers::Offset<ImportLingotionPackRequest> Pack(::flatbuffers::FlatBufferBuilder &_fbb, const ImportLingotionPackRequestT* _o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+};
+
+struct ImportLingotionPackRequestBuilder {
+  typedef ImportLingotionPackRequest Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_request_id(uint64_t request_id) {
+    fbb_.AddElement<uint64_t>(ImportLingotionPackRequest::VT_REQUEST_ID, request_id, 0);
+  }
+  void add_pack_path(::flatbuffers::Offset<::flatbuffers::String> pack_path) {
+    fbb_.AddOffset(ImportLingotionPackRequest::VT_PACK_PATH, pack_path);
+  }
+  explicit ImportLingotionPackRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<ImportLingotionPackRequest> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<ImportLingotionPackRequest>(end);
+    fbb_.Required(o, ImportLingotionPackRequest::VT_PACK_PATH);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<ImportLingotionPackRequest> CreateImportLingotionPackRequest(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    uint64_t request_id = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> pack_path = 0) {
+  ImportLingotionPackRequestBuilder builder_(_fbb);
+  builder_.add_request_id(request_id);
+  builder_.add_pack_path(pack_path);
+  return builder_.Finish();
+}
+
+inline ::flatbuffers::Offset<ImportLingotionPackRequest> CreateImportLingotionPackRequestDirect(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    uint64_t request_id = 0,
+    const char *pack_path = nullptr) {
+  auto pack_path__ = pack_path ? _fbb.CreateString(pack_path) : 0;
+  return Tryll::CreateImportLingotionPackRequest(
+      _fbb,
+      request_id,
+      pack_path__);
+}
+
+::flatbuffers::Offset<ImportLingotionPackRequest> CreateImportLingotionPackRequest(::flatbuffers::FlatBufferBuilder &_fbb, const ImportLingotionPackRequestT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+
+struct ImportLingotionPackResponseT : public ::flatbuffers::NativeTable {
+  typedef ImportLingotionPackResponse TableType;
+  uint64_t request_id = 0;
+  std::vector<std::string> added_models{};
+};
+
+/// The models an ImportLingotionPackRequest added. Empty when the pack held
+/// only voices that were already installed.
+struct ImportLingotionPackResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef ImportLingotionPackResponseT NativeTableType;
+  typedef ImportLingotionPackResponseBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_REQUEST_ID = 4,
+    VT_ADDED_MODELS = 6
+  };
+  uint64_t request_id() const {
+    return GetField<uint64_t>(VT_REQUEST_ID, 0);
+  }
+  const ::flatbuffers::Vector<::flatbuffers::Offset<::flatbuffers::String>> *added_models() const {
+    return GetPointer<const ::flatbuffers::Vector<::flatbuffers::Offset<::flatbuffers::String>> *>(VT_ADDED_MODELS);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<uint64_t>(verifier, VT_REQUEST_ID, 8) &&
+           VerifyOffset(verifier, VT_ADDED_MODELS) &&
+           verifier.VerifyVector(added_models()) &&
+           verifier.VerifyVectorOfStrings(added_models()) &&
+           verifier.EndTable();
+  }
+  ImportLingotionPackResponseT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  void UnPackTo(ImportLingotionPackResponseT *_o, const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  static ::flatbuffers::Offset<ImportLingotionPackResponse> Pack(::flatbuffers::FlatBufferBuilder &_fbb, const ImportLingotionPackResponseT* _o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+};
+
+struct ImportLingotionPackResponseBuilder {
+  typedef ImportLingotionPackResponse Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_request_id(uint64_t request_id) {
+    fbb_.AddElement<uint64_t>(ImportLingotionPackResponse::VT_REQUEST_ID, request_id, 0);
+  }
+  void add_added_models(::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<::flatbuffers::String>>> added_models) {
+    fbb_.AddOffset(ImportLingotionPackResponse::VT_ADDED_MODELS, added_models);
+  }
+  explicit ImportLingotionPackResponseBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<ImportLingotionPackResponse> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<ImportLingotionPackResponse>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<ImportLingotionPackResponse> CreateImportLingotionPackResponse(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    uint64_t request_id = 0,
+    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<::flatbuffers::String>>> added_models = 0) {
+  ImportLingotionPackResponseBuilder builder_(_fbb);
+  builder_.add_request_id(request_id);
+  builder_.add_added_models(added_models);
+  return builder_.Finish();
+}
+
+inline ::flatbuffers::Offset<ImportLingotionPackResponse> CreateImportLingotionPackResponseDirect(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    uint64_t request_id = 0,
+    const std::vector<::flatbuffers::Offset<::flatbuffers::String>> *added_models = nullptr) {
+  auto added_models__ = added_models ? _fbb.CreateVector<::flatbuffers::Offset<::flatbuffers::String>>(*added_models) : 0;
+  return Tryll::CreateImportLingotionPackResponse(
+      _fbb,
+      request_id,
+      added_models__);
+}
+
+::flatbuffers::Offset<ImportLingotionPackResponse> CreateImportLingotionPackResponse(::flatbuffers::FlatBufferBuilder &_fbb, const ImportLingotionPackResponseT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+
+struct GetLingotionStatusRequestT : public ::flatbuffers::NativeTable {
+  typedef GetLingotionStatusRequest TableType;
+  uint64_t request_id = 0;
+};
+
+/// Ask whether Lingotion voices are available and how the licence check went.
+struct GetLingotionStatusRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef GetLingotionStatusRequestT NativeTableType;
+  typedef GetLingotionStatusRequestBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_REQUEST_ID = 4
+  };
+  uint64_t request_id() const {
+    return GetField<uint64_t>(VT_REQUEST_ID, 0);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<uint64_t>(verifier, VT_REQUEST_ID, 8) &&
+           verifier.EndTable();
+  }
+  GetLingotionStatusRequestT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  void UnPackTo(GetLingotionStatusRequestT *_o, const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  static ::flatbuffers::Offset<GetLingotionStatusRequest> Pack(::flatbuffers::FlatBufferBuilder &_fbb, const GetLingotionStatusRequestT* _o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+};
+
+struct GetLingotionStatusRequestBuilder {
+  typedef GetLingotionStatusRequest Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_request_id(uint64_t request_id) {
+    fbb_.AddElement<uint64_t>(GetLingotionStatusRequest::VT_REQUEST_ID, request_id, 0);
+  }
+  explicit GetLingotionStatusRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<GetLingotionStatusRequest> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<GetLingotionStatusRequest>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<GetLingotionStatusRequest> CreateGetLingotionStatusRequest(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    uint64_t request_id = 0) {
+  GetLingotionStatusRequestBuilder builder_(_fbb);
+  builder_.add_request_id(request_id);
+  return builder_.Finish();
+}
+
+::flatbuffers::Offset<GetLingotionStatusRequest> CreateGetLingotionStatusRequest(::flatbuffers::FlatBufferBuilder &_fbb, const GetLingotionStatusRequestT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+
+struct GetLingotionStatusResponseT : public ::flatbuffers::NativeTable {
+  typedef GetLingotionStatusResponse TableType;
+  uint64_t request_id = 0;
+  bool enabled = false;
+  bool available = false;
+  std::string unavailable_reason{};
+  std::string folder{};
+  Tryll::LingotionLicenceStatus licence = Tryll::LingotionLicenceStatus_NotSet;
+  uint32_t voice_count = 0;
+};
+
+/// Lingotion status for GetLingotionStatusRequest.
+struct GetLingotionStatusResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef GetLingotionStatusResponseT NativeTableType;
+  typedef GetLingotionStatusResponseBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_REQUEST_ID = 4,
+    VT_ENABLED = 6,
+    VT_AVAILABLE = 8,
+    VT_UNAVAILABLE_REASON = 10,
+    VT_FOLDER = 12,
+    VT_LICENCE = 14,
+    VT_VOICE_COUNT = 16
+  };
+  uint64_t request_id() const {
+    return GetField<uint64_t>(VT_REQUEST_ID, 0);
+  }
+  bool enabled() const {
+    return GetField<uint8_t>(VT_ENABLED, 0) != 0;
+  }
+  bool available() const {
+    return GetField<uint8_t>(VT_AVAILABLE, 0) != 0;
+  }
+  const ::flatbuffers::String *unavailable_reason() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_UNAVAILABLE_REASON);
+  }
+  const ::flatbuffers::String *folder() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_FOLDER);
+  }
+  Tryll::LingotionLicenceStatus licence() const {
+    return static_cast<Tryll::LingotionLicenceStatus>(GetField<uint8_t>(VT_LICENCE, 0));
+  }
+  uint32_t voice_count() const {
+    return GetField<uint32_t>(VT_VOICE_COUNT, 0);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<uint64_t>(verifier, VT_REQUEST_ID, 8) &&
+           VerifyField<uint8_t>(verifier, VT_ENABLED, 1) &&
+           VerifyField<uint8_t>(verifier, VT_AVAILABLE, 1) &&
+           VerifyOffset(verifier, VT_UNAVAILABLE_REASON) &&
+           verifier.VerifyString(unavailable_reason()) &&
+           VerifyOffset(verifier, VT_FOLDER) &&
+           verifier.VerifyString(folder()) &&
+           VerifyField<uint8_t>(verifier, VT_LICENCE, 1) &&
+           VerifyField<uint32_t>(verifier, VT_VOICE_COUNT, 4) &&
+           verifier.EndTable();
+  }
+  GetLingotionStatusResponseT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  void UnPackTo(GetLingotionStatusResponseT *_o, const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  static ::flatbuffers::Offset<GetLingotionStatusResponse> Pack(::flatbuffers::FlatBufferBuilder &_fbb, const GetLingotionStatusResponseT* _o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+};
+
+struct GetLingotionStatusResponseBuilder {
+  typedef GetLingotionStatusResponse Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_request_id(uint64_t request_id) {
+    fbb_.AddElement<uint64_t>(GetLingotionStatusResponse::VT_REQUEST_ID, request_id, 0);
+  }
+  void add_enabled(bool enabled) {
+    fbb_.AddElement<uint8_t>(GetLingotionStatusResponse::VT_ENABLED, static_cast<uint8_t>(enabled), 0);
+  }
+  void add_available(bool available) {
+    fbb_.AddElement<uint8_t>(GetLingotionStatusResponse::VT_AVAILABLE, static_cast<uint8_t>(available), 0);
+  }
+  void add_unavailable_reason(::flatbuffers::Offset<::flatbuffers::String> unavailable_reason) {
+    fbb_.AddOffset(GetLingotionStatusResponse::VT_UNAVAILABLE_REASON, unavailable_reason);
+  }
+  void add_folder(::flatbuffers::Offset<::flatbuffers::String> folder) {
+    fbb_.AddOffset(GetLingotionStatusResponse::VT_FOLDER, folder);
+  }
+  void add_licence(Tryll::LingotionLicenceStatus licence) {
+    fbb_.AddElement<uint8_t>(GetLingotionStatusResponse::VT_LICENCE, static_cast<uint8_t>(licence), 0);
+  }
+  void add_voice_count(uint32_t voice_count) {
+    fbb_.AddElement<uint32_t>(GetLingotionStatusResponse::VT_VOICE_COUNT, voice_count, 0);
+  }
+  explicit GetLingotionStatusResponseBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<GetLingotionStatusResponse> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<GetLingotionStatusResponse>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<GetLingotionStatusResponse> CreateGetLingotionStatusResponse(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    uint64_t request_id = 0,
+    bool enabled = false,
+    bool available = false,
+    ::flatbuffers::Offset<::flatbuffers::String> unavailable_reason = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> folder = 0,
+    Tryll::LingotionLicenceStatus licence = Tryll::LingotionLicenceStatus_NotSet,
+    uint32_t voice_count = 0) {
+  GetLingotionStatusResponseBuilder builder_(_fbb);
+  builder_.add_request_id(request_id);
+  builder_.add_voice_count(voice_count);
+  builder_.add_folder(folder);
+  builder_.add_unavailable_reason(unavailable_reason);
+  builder_.add_licence(licence);
+  builder_.add_available(available);
+  builder_.add_enabled(enabled);
+  return builder_.Finish();
+}
+
+inline ::flatbuffers::Offset<GetLingotionStatusResponse> CreateGetLingotionStatusResponseDirect(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    uint64_t request_id = 0,
+    bool enabled = false,
+    bool available = false,
+    const char *unavailable_reason = nullptr,
+    const char *folder = nullptr,
+    Tryll::LingotionLicenceStatus licence = Tryll::LingotionLicenceStatus_NotSet,
+    uint32_t voice_count = 0) {
+  auto unavailable_reason__ = unavailable_reason ? _fbb.CreateString(unavailable_reason) : 0;
+  auto folder__ = folder ? _fbb.CreateString(folder) : 0;
+  return Tryll::CreateGetLingotionStatusResponse(
+      _fbb,
+      request_id,
+      enabled,
+      available,
+      unavailable_reason__,
+      folder__,
+      licence,
+      voice_count);
+}
+
+::flatbuffers::Offset<GetLingotionStatusResponse> CreateGetLingotionStatusResponse(::flatbuffers::FlatBufferBuilder &_fbb, const GetLingotionStatusResponseT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
 
 struct DownloadProgressT : public ::flatbuffers::NativeTable {
   typedef DownloadProgress TableType;
@@ -17263,6 +17959,18 @@ struct Message FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Tryll::SetAgentDeliveryModeRequest *body_as_SetAgentDeliveryModeRequest() const {
     return body_type() == Tryll::MessageBody_SetAgentDeliveryModeRequest ? static_cast<const Tryll::SetAgentDeliveryModeRequest *>(body()) : nullptr;
   }
+  const Tryll::ImportLingotionPackRequest *body_as_ImportLingotionPackRequest() const {
+    return body_type() == Tryll::MessageBody_ImportLingotionPackRequest ? static_cast<const Tryll::ImportLingotionPackRequest *>(body()) : nullptr;
+  }
+  const Tryll::ImportLingotionPackResponse *body_as_ImportLingotionPackResponse() const {
+    return body_type() == Tryll::MessageBody_ImportLingotionPackResponse ? static_cast<const Tryll::ImportLingotionPackResponse *>(body()) : nullptr;
+  }
+  const Tryll::GetLingotionStatusRequest *body_as_GetLingotionStatusRequest() const {
+    return body_type() == Tryll::MessageBody_GetLingotionStatusRequest ? static_cast<const Tryll::GetLingotionStatusRequest *>(body()) : nullptr;
+  }
+  const Tryll::GetLingotionStatusResponse *body_as_GetLingotionStatusResponse() const {
+    return body_type() == Tryll::MessageBody_GetLingotionStatusResponse ? static_cast<const Tryll::GetLingotionStatusResponse *>(body()) : nullptr;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint8_t>(verifier, VT_BODY_TYPE, 1) &&
@@ -17657,6 +18365,22 @@ template<> inline const Tryll::SetAgentVoiceRequest *Message::body_as<Tryll::Set
 
 template<> inline const Tryll::SetAgentDeliveryModeRequest *Message::body_as<Tryll::SetAgentDeliveryModeRequest>() const {
   return body_as_SetAgentDeliveryModeRequest();
+}
+
+template<> inline const Tryll::ImportLingotionPackRequest *Message::body_as<Tryll::ImportLingotionPackRequest>() const {
+  return body_as_ImportLingotionPackRequest();
+}
+
+template<> inline const Tryll::ImportLingotionPackResponse *Message::body_as<Tryll::ImportLingotionPackResponse>() const {
+  return body_as_ImportLingotionPackResponse();
+}
+
+template<> inline const Tryll::GetLingotionStatusRequest *Message::body_as<Tryll::GetLingotionStatusRequest>() const {
+  return body_as_GetLingotionStatusRequest();
+}
+
+template<> inline const Tryll::GetLingotionStatusResponse *Message::body_as<Tryll::GetLingotionStatusResponse>() const {
+  return body_as_GetLingotionStatusResponse();
 }
 
 struct MessageBuilder {
@@ -18326,7 +19050,9 @@ inline bool operator==(const CreateSessionRequestT &lhs, const CreateSessionRequ
       (lhs.request_id == rhs.request_id) &&
       (lhs.game_name == rhs.game_name) &&
       (lhs.locale == rhs.locale) &&
-      ((lhs.model_config == rhs.model_config) || (lhs.model_config && rhs.model_config && *lhs.model_config == *rhs.model_config));
+      ((lhs.model_config == rhs.model_config) || (lhs.model_config && rhs.model_config && *lhs.model_config == *rhs.model_config)) &&
+      (lhs.client_runtime == rhs.client_runtime) &&
+      (lhs.client_platform == rhs.client_platform);
 }
 
 inline bool operator!=(const CreateSessionRequestT &lhs, const CreateSessionRequestT &rhs) {
@@ -18338,7 +19064,9 @@ inline CreateSessionRequestT::CreateSessionRequestT(const CreateSessionRequestT 
       : request_id(o.request_id),
         game_name(o.game_name),
         locale(o.locale),
-        model_config((o.model_config) ? new Tryll::SessionModelConfigT(*o.model_config) : nullptr) {
+        model_config((o.model_config) ? new Tryll::SessionModelConfigT(*o.model_config) : nullptr),
+        client_runtime(o.client_runtime),
+        client_platform(o.client_platform) {
 }
 
 inline CreateSessionRequestT &CreateSessionRequestT::operator=(CreateSessionRequestT o) FLATBUFFERS_NOEXCEPT {
@@ -18346,6 +19074,8 @@ inline CreateSessionRequestT &CreateSessionRequestT::operator=(CreateSessionRequ
   std::swap(game_name, o.game_name);
   std::swap(locale, o.locale);
   std::swap(model_config, o.model_config);
+  std::swap(client_runtime, o.client_runtime);
+  std::swap(client_platform, o.client_platform);
   return *this;
 }
 
@@ -18362,6 +19092,8 @@ inline void CreateSessionRequest::UnPackTo(CreateSessionRequestT *_o, const ::fl
   { auto _e = game_name(); if (_e) _o->game_name = _e->str(); }
   { auto _e = locale(); if (_e) _o->locale = _e->str(); }
   { auto _e = model_config(); if (_e) { if(_o->model_config) { _e->UnPackTo(_o->model_config.get(), _resolver); } else { _o->model_config = std::unique_ptr<Tryll::SessionModelConfigT>(_e->UnPack(_resolver)); } } else if (_o->model_config) { _o->model_config.reset(); } }
+  { auto _e = client_runtime(); if (_e) _o->client_runtime = _e->str(); }
+  { auto _e = client_platform(); if (_e) _o->client_platform = _e->str(); }
 }
 
 inline ::flatbuffers::Offset<CreateSessionRequest> CreateSessionRequest::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const CreateSessionRequestT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
@@ -18376,12 +19108,16 @@ inline ::flatbuffers::Offset<CreateSessionRequest> CreateCreateSessionRequest(::
   auto _game_name = _o->game_name.empty() ? 0 : _fbb.CreateString(_o->game_name);
   auto _locale = _o->locale.empty() ? 0 : _fbb.CreateString(_o->locale);
   auto _model_config = _o->model_config ? CreateSessionModelConfig(_fbb, _o->model_config.get(), _rehasher) : 0;
+  auto _client_runtime = _o->client_runtime.empty() ? 0 : _fbb.CreateString(_o->client_runtime);
+  auto _client_platform = _o->client_platform.empty() ? 0 : _fbb.CreateString(_o->client_platform);
   return Tryll::CreateCreateSessionRequest(
       _fbb,
       _request_id,
       _game_name,
       _locale,
-      _model_config);
+      _model_config,
+      _client_runtime,
+      _client_platform);
 }
 
 
@@ -20605,7 +21341,9 @@ inline bool operator==(const ModelInfoT &lhs, const ModelInfoT &rhs) {
       (lhs.tool_call_support == rhs.tool_call_support) &&
       (lhs.languages == rhs.languages) &&
       (lhs.dependencies.size() == rhs.dependencies.size() && std::equal(lhs.dependencies.cbegin(), lhs.dependencies.cend(), rhs.dependencies.cbegin(), [](std::unique_ptr<Tryll::ModelDependencyT> const &a, std::unique_ptr<Tryll::ModelDependencyT> const &b) { return (a == b) || (a && b && *a == *b); })) &&
-      ((lhs.tts_capabilities == rhs.tts_capabilities) || (lhs.tts_capabilities && rhs.tts_capabilities && *lhs.tts_capabilities == *rhs.tts_capabilities));
+      ((lhs.tts_capabilities == rhs.tts_capabilities) || (lhs.tts_capabilities && rhs.tts_capabilities && *lhs.tts_capabilities == *rhs.tts_capabilities)) &&
+      (lhs.provider == rhs.provider) &&
+      (lhs.footprint_bytes == rhs.footprint_bytes);
 }
 
 inline bool operator!=(const ModelInfoT &lhs, const ModelInfoT &rhs) {
@@ -20628,7 +21366,9 @@ inline ModelInfoT::ModelInfoT(const ModelInfoT &o)
         local_path(o.local_path),
         tool_call_support(o.tool_call_support),
         languages(o.languages),
-        tts_capabilities((o.tts_capabilities) ? new Tryll::TtsCapabilitiesInfoT(*o.tts_capabilities) : nullptr) {
+        tts_capabilities((o.tts_capabilities) ? new Tryll::TtsCapabilitiesInfoT(*o.tts_capabilities) : nullptr),
+        provider(o.provider),
+        footprint_bytes(o.footprint_bytes) {
   dependencies.reserve(o.dependencies.size());
   for (const auto &dependencies_ : o.dependencies) { dependencies.emplace_back((dependencies_) ? new Tryll::ModelDependencyT(*dependencies_) : nullptr); }
 }
@@ -20650,6 +21390,8 @@ inline ModelInfoT &ModelInfoT::operator=(ModelInfoT o) FLATBUFFERS_NOEXCEPT {
   std::swap(languages, o.languages);
   std::swap(dependencies, o.dependencies);
   std::swap(tts_capabilities, o.tts_capabilities);
+  std::swap(provider, o.provider);
+  std::swap(footprint_bytes, o.footprint_bytes);
   return *this;
 }
 
@@ -20678,6 +21420,8 @@ inline void ModelInfo::UnPackTo(ModelInfoT *_o, const ::flatbuffers::resolver_fu
   { auto _e = languages(); if (_e) { _o->languages.resize(_e->size()); for (::flatbuffers::uoffset_t _i = 0; _i < _e->size(); _i++) { _o->languages[_i] = _e->Get(_i)->str(); } } else { _o->languages.resize(0); } }
   { auto _e = dependencies(); if (_e) { _o->dependencies.resize(_e->size()); for (::flatbuffers::uoffset_t _i = 0; _i < _e->size(); _i++) { if(_o->dependencies[_i]) { _e->Get(_i)->UnPackTo(_o->dependencies[_i].get(), _resolver); } else { _o->dependencies[_i] = std::unique_ptr<Tryll::ModelDependencyT>(_e->Get(_i)->UnPack(_resolver)); }; } } else { _o->dependencies.resize(0); } }
   { auto _e = tts_capabilities(); if (_e) { if(_o->tts_capabilities) { _e->UnPackTo(_o->tts_capabilities.get(), _resolver); } else { _o->tts_capabilities = std::unique_ptr<Tryll::TtsCapabilitiesInfoT>(_e->UnPack(_resolver)); } } else if (_o->tts_capabilities) { _o->tts_capabilities.reset(); } }
+  { auto _e = provider(); if (_e) _o->provider = _e->str(); }
+  { auto _e = footprint_bytes(); _o->footprint_bytes = _e; }
 }
 
 inline ::flatbuffers::Offset<ModelInfo> ModelInfo::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const ModelInfoT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
@@ -20704,6 +21448,8 @@ inline ::flatbuffers::Offset<ModelInfo> CreateModelInfo(::flatbuffers::FlatBuffe
   auto _languages = _o->languages.size() ? _fbb.CreateVectorOfStrings(_o->languages) : 0;
   auto _dependencies = _o->dependencies.size() ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::ModelDependency>> (_o->dependencies.size(), [](size_t i, _VectorArgs *__va) { return CreateModelDependency(*__va->__fbb, __va->__o->dependencies[i].get(), __va->__rehasher); }, &_va ) : 0;
   auto _tts_capabilities = _o->tts_capabilities ? CreateTtsCapabilitiesInfo(_fbb, _o->tts_capabilities.get(), _rehasher) : 0;
+  auto _provider = _o->provider.empty() ? 0 : _fbb.CreateString(_o->provider);
+  auto _footprint_bytes = _o->footprint_bytes;
   return Tryll::CreateModelInfo(
       _fbb,
       _name,
@@ -20721,7 +21467,9 @@ inline ::flatbuffers::Offset<ModelInfo> CreateModelInfo(::flatbuffers::FlatBuffe
       _tool_call_support,
       _languages,
       _dependencies,
-      _tts_capabilities);
+      _tts_capabilities,
+      _provider,
+      _footprint_bytes);
 }
 
 
@@ -20886,7 +21634,9 @@ inline bool operator==(const TtsCapabilitiesInfoT &lhs, const TtsCapabilitiesInf
       (lhs.voice_presets.size() == rhs.voice_presets.size() && std::equal(lhs.voice_presets.cbegin(), lhs.voice_presets.cend(), rhs.voice_presets.cbegin(), [](std::unique_ptr<Tryll::TtsVoicePresetInfoT> const &a, std::unique_ptr<Tryll::TtsVoicePresetInfoT> const &b) { return (a == b) || (a && b && *a == *b); })) &&
       (lhs.inline_tags.size() == rhs.inline_tags.size() && std::equal(lhs.inline_tags.cbegin(), lhs.inline_tags.cend(), rhs.inline_tags.cbegin(), [](std::unique_ptr<Tryll::TtsInlineTagInfoT> const &a, std::unique_ptr<Tryll::TtsInlineTagInfoT> const &b) { return (a == b) || (a && b && *a == *b); })) &&
       (lhs.expressiveness == rhs.expressiveness) &&
-      (lhs.num_speakers == rhs.num_speakers);
+      (lhs.num_speakers == rhs.num_speakers) &&
+      (lhs.loudness == rhs.loudness) &&
+      (lhs.emotions.size() == rhs.emotions.size() && std::equal(lhs.emotions.cbegin(), lhs.emotions.cend(), rhs.emotions.cbegin(), [](std::unique_ptr<Tryll::TtsEmotionInfoT> const &a, std::unique_ptr<Tryll::TtsEmotionInfoT> const &b) { return (a == b) || (a && b && *a == *b); }));
 }
 
 inline bool operator!=(const TtsCapabilitiesInfoT &lhs, const TtsCapabilitiesInfoT &rhs) {
@@ -20901,11 +21651,14 @@ inline TtsCapabilitiesInfoT::TtsCapabilitiesInfoT(const TtsCapabilitiesInfoT &o)
         speed(o.speed),
         language_per_call(o.language_per_call),
         expressiveness(o.expressiveness),
-        num_speakers(o.num_speakers) {
+        num_speakers(o.num_speakers),
+        loudness(o.loudness) {
   voice_presets.reserve(o.voice_presets.size());
   for (const auto &voice_presets_ : o.voice_presets) { voice_presets.emplace_back((voice_presets_) ? new Tryll::TtsVoicePresetInfoT(*voice_presets_) : nullptr); }
   inline_tags.reserve(o.inline_tags.size());
   for (const auto &inline_tags_ : o.inline_tags) { inline_tags.emplace_back((inline_tags_) ? new Tryll::TtsInlineTagInfoT(*inline_tags_) : nullptr); }
+  emotions.reserve(o.emotions.size());
+  for (const auto &emotions_ : o.emotions) { emotions.emplace_back((emotions_) ? new Tryll::TtsEmotionInfoT(*emotions_) : nullptr); }
 }
 
 inline TtsCapabilitiesInfoT &TtsCapabilitiesInfoT::operator=(TtsCapabilitiesInfoT o) FLATBUFFERS_NOEXCEPT {
@@ -20918,6 +21671,8 @@ inline TtsCapabilitiesInfoT &TtsCapabilitiesInfoT::operator=(TtsCapabilitiesInfo
   std::swap(inline_tags, o.inline_tags);
   std::swap(expressiveness, o.expressiveness);
   std::swap(num_speakers, o.num_speakers);
+  std::swap(loudness, o.loudness);
+  std::swap(emotions, o.emotions);
   return *this;
 }
 
@@ -20939,6 +21694,8 @@ inline void TtsCapabilitiesInfo::UnPackTo(TtsCapabilitiesInfoT *_o, const ::flat
   { auto _e = inline_tags(); if (_e) { _o->inline_tags.resize(_e->size()); for (::flatbuffers::uoffset_t _i = 0; _i < _e->size(); _i++) { if(_o->inline_tags[_i]) { _e->Get(_i)->UnPackTo(_o->inline_tags[_i].get(), _resolver); } else { _o->inline_tags[_i] = std::unique_ptr<Tryll::TtsInlineTagInfoT>(_e->Get(_i)->UnPack(_resolver)); }; } } else { _o->inline_tags.resize(0); } }
   { auto _e = expressiveness(); _o->expressiveness = _e; }
   { auto _e = num_speakers(); _o->num_speakers = _e; }
+  { auto _e = loudness(); _o->loudness = _e; }
+  { auto _e = emotions(); if (_e) { _o->emotions.resize(_e->size()); for (::flatbuffers::uoffset_t _i = 0; _i < _e->size(); _i++) { if(_o->emotions[_i]) { _e->Get(_i)->UnPackTo(_o->emotions[_i].get(), _resolver); } else { _o->emotions[_i] = std::unique_ptr<Tryll::TtsEmotionInfoT>(_e->Get(_i)->UnPack(_resolver)); }; } } else { _o->emotions.resize(0); } }
 }
 
 inline ::flatbuffers::Offset<TtsCapabilitiesInfo> TtsCapabilitiesInfo::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const TtsCapabilitiesInfoT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
@@ -20958,6 +21715,8 @@ inline ::flatbuffers::Offset<TtsCapabilitiesInfo> CreateTtsCapabilitiesInfo(::fl
   auto _inline_tags = _o->inline_tags.size() ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::TtsInlineTagInfo>> (_o->inline_tags.size(), [](size_t i, _VectorArgs *__va) { return CreateTtsInlineTagInfo(*__va->__fbb, __va->__o->inline_tags[i].get(), __va->__rehasher); }, &_va ) : 0;
   auto _expressiveness = _o->expressiveness;
   auto _num_speakers = _o->num_speakers;
+  auto _loudness = _o->loudness;
+  auto _emotions = _o->emotions.size() ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::TtsEmotionInfo>> (_o->emotions.size(), [](size_t i, _VectorArgs *__va) { return CreateTtsEmotionInfo(*__va->__fbb, __va->__o->emotions[i].get(), __va->__rehasher); }, &_va ) : 0;
   return Tryll::CreateTtsCapabilitiesInfo(
       _fbb,
       _voice_description,
@@ -20968,7 +21727,50 @@ inline ::flatbuffers::Offset<TtsCapabilitiesInfo> CreateTtsCapabilitiesInfo(::fl
       _voice_presets,
       _inline_tags,
       _expressiveness,
-      _num_speakers);
+      _num_speakers,
+      _loudness,
+      _emotions);
+}
+
+
+inline bool operator==(const TtsEmotionInfoT &lhs, const TtsEmotionInfoT &rhs) {
+  return
+      (lhs.name == rhs.name) &&
+      (lhs.guide == rhs.guide);
+}
+
+inline bool operator!=(const TtsEmotionInfoT &lhs, const TtsEmotionInfoT &rhs) {
+    return !(lhs == rhs);
+}
+
+
+inline TtsEmotionInfoT *TtsEmotionInfo::UnPack(const ::flatbuffers::resolver_function_t *_resolver) const {
+  auto _o = std::unique_ptr<TtsEmotionInfoT>(new TtsEmotionInfoT());
+  UnPackTo(_o.get(), _resolver);
+  return _o.release();
+}
+
+inline void TtsEmotionInfo::UnPackTo(TtsEmotionInfoT *_o, const ::flatbuffers::resolver_function_t *_resolver) const {
+  (void)_o;
+  (void)_resolver;
+  { auto _e = name(); if (_e) _o->name = _e->str(); }
+  { auto _e = guide(); if (_e) _o->guide = _e->str(); }
+}
+
+inline ::flatbuffers::Offset<TtsEmotionInfo> TtsEmotionInfo::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const TtsEmotionInfoT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  return CreateTtsEmotionInfo(_fbb, _o, _rehasher);
+}
+
+inline ::flatbuffers::Offset<TtsEmotionInfo> CreateTtsEmotionInfo(::flatbuffers::FlatBufferBuilder &_fbb, const TtsEmotionInfoT *_o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  (void)_rehasher;
+  (void)_o;
+  struct _VectorArgs { ::flatbuffers::FlatBufferBuilder *__fbb; const TtsEmotionInfoT* __o; const ::flatbuffers::rehasher_function_t *__rehasher; } _va = { &_fbb, _o, _rehasher}; (void)_va;
+  auto _name = _o->name.empty() ? 0 : _fbb.CreateString(_o->name);
+  auto _guide = _o->guide.empty() ? 0 : _fbb.CreateString(_o->guide);
+  return Tryll::CreateTtsEmotionInfo(
+      _fbb,
+      _name,
+      _guide);
 }
 
 
@@ -21276,6 +22078,186 @@ inline ::flatbuffers::Offset<DeleteModelRequest> CreateDeleteModelRequest(::flat
       _fbb,
       _request_id,
       _model_name);
+}
+
+
+inline bool operator==(const ImportLingotionPackRequestT &lhs, const ImportLingotionPackRequestT &rhs) {
+  return
+      (lhs.request_id == rhs.request_id) &&
+      (lhs.pack_path == rhs.pack_path);
+}
+
+inline bool operator!=(const ImportLingotionPackRequestT &lhs, const ImportLingotionPackRequestT &rhs) {
+    return !(lhs == rhs);
+}
+
+
+inline ImportLingotionPackRequestT *ImportLingotionPackRequest::UnPack(const ::flatbuffers::resolver_function_t *_resolver) const {
+  auto _o = std::unique_ptr<ImportLingotionPackRequestT>(new ImportLingotionPackRequestT());
+  UnPackTo(_o.get(), _resolver);
+  return _o.release();
+}
+
+inline void ImportLingotionPackRequest::UnPackTo(ImportLingotionPackRequestT *_o, const ::flatbuffers::resolver_function_t *_resolver) const {
+  (void)_o;
+  (void)_resolver;
+  { auto _e = request_id(); _o->request_id = _e; }
+  { auto _e = pack_path(); if (_e) _o->pack_path = _e->str(); }
+}
+
+inline ::flatbuffers::Offset<ImportLingotionPackRequest> ImportLingotionPackRequest::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const ImportLingotionPackRequestT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  return CreateImportLingotionPackRequest(_fbb, _o, _rehasher);
+}
+
+inline ::flatbuffers::Offset<ImportLingotionPackRequest> CreateImportLingotionPackRequest(::flatbuffers::FlatBufferBuilder &_fbb, const ImportLingotionPackRequestT *_o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  (void)_rehasher;
+  (void)_o;
+  struct _VectorArgs { ::flatbuffers::FlatBufferBuilder *__fbb; const ImportLingotionPackRequestT* __o; const ::flatbuffers::rehasher_function_t *__rehasher; } _va = { &_fbb, _o, _rehasher}; (void)_va;
+  auto _request_id = _o->request_id;
+  auto _pack_path = _fbb.CreateString(_o->pack_path);
+  return Tryll::CreateImportLingotionPackRequest(
+      _fbb,
+      _request_id,
+      _pack_path);
+}
+
+
+inline bool operator==(const ImportLingotionPackResponseT &lhs, const ImportLingotionPackResponseT &rhs) {
+  return
+      (lhs.request_id == rhs.request_id) &&
+      (lhs.added_models == rhs.added_models);
+}
+
+inline bool operator!=(const ImportLingotionPackResponseT &lhs, const ImportLingotionPackResponseT &rhs) {
+    return !(lhs == rhs);
+}
+
+
+inline ImportLingotionPackResponseT *ImportLingotionPackResponse::UnPack(const ::flatbuffers::resolver_function_t *_resolver) const {
+  auto _o = std::unique_ptr<ImportLingotionPackResponseT>(new ImportLingotionPackResponseT());
+  UnPackTo(_o.get(), _resolver);
+  return _o.release();
+}
+
+inline void ImportLingotionPackResponse::UnPackTo(ImportLingotionPackResponseT *_o, const ::flatbuffers::resolver_function_t *_resolver) const {
+  (void)_o;
+  (void)_resolver;
+  { auto _e = request_id(); _o->request_id = _e; }
+  { auto _e = added_models(); if (_e) { _o->added_models.resize(_e->size()); for (::flatbuffers::uoffset_t _i = 0; _i < _e->size(); _i++) { _o->added_models[_i] = _e->Get(_i)->str(); } } else { _o->added_models.resize(0); } }
+}
+
+inline ::flatbuffers::Offset<ImportLingotionPackResponse> ImportLingotionPackResponse::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const ImportLingotionPackResponseT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  return CreateImportLingotionPackResponse(_fbb, _o, _rehasher);
+}
+
+inline ::flatbuffers::Offset<ImportLingotionPackResponse> CreateImportLingotionPackResponse(::flatbuffers::FlatBufferBuilder &_fbb, const ImportLingotionPackResponseT *_o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  (void)_rehasher;
+  (void)_o;
+  struct _VectorArgs { ::flatbuffers::FlatBufferBuilder *__fbb; const ImportLingotionPackResponseT* __o; const ::flatbuffers::rehasher_function_t *__rehasher; } _va = { &_fbb, _o, _rehasher}; (void)_va;
+  auto _request_id = _o->request_id;
+  auto _added_models = _o->added_models.size() ? _fbb.CreateVectorOfStrings(_o->added_models) : 0;
+  return Tryll::CreateImportLingotionPackResponse(
+      _fbb,
+      _request_id,
+      _added_models);
+}
+
+
+inline bool operator==(const GetLingotionStatusRequestT &lhs, const GetLingotionStatusRequestT &rhs) {
+  return
+      (lhs.request_id == rhs.request_id);
+}
+
+inline bool operator!=(const GetLingotionStatusRequestT &lhs, const GetLingotionStatusRequestT &rhs) {
+    return !(lhs == rhs);
+}
+
+
+inline GetLingotionStatusRequestT *GetLingotionStatusRequest::UnPack(const ::flatbuffers::resolver_function_t *_resolver) const {
+  auto _o = std::unique_ptr<GetLingotionStatusRequestT>(new GetLingotionStatusRequestT());
+  UnPackTo(_o.get(), _resolver);
+  return _o.release();
+}
+
+inline void GetLingotionStatusRequest::UnPackTo(GetLingotionStatusRequestT *_o, const ::flatbuffers::resolver_function_t *_resolver) const {
+  (void)_o;
+  (void)_resolver;
+  { auto _e = request_id(); _o->request_id = _e; }
+}
+
+inline ::flatbuffers::Offset<GetLingotionStatusRequest> GetLingotionStatusRequest::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const GetLingotionStatusRequestT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  return CreateGetLingotionStatusRequest(_fbb, _o, _rehasher);
+}
+
+inline ::flatbuffers::Offset<GetLingotionStatusRequest> CreateGetLingotionStatusRequest(::flatbuffers::FlatBufferBuilder &_fbb, const GetLingotionStatusRequestT *_o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  (void)_rehasher;
+  (void)_o;
+  struct _VectorArgs { ::flatbuffers::FlatBufferBuilder *__fbb; const GetLingotionStatusRequestT* __o; const ::flatbuffers::rehasher_function_t *__rehasher; } _va = { &_fbb, _o, _rehasher}; (void)_va;
+  auto _request_id = _o->request_id;
+  return Tryll::CreateGetLingotionStatusRequest(
+      _fbb,
+      _request_id);
+}
+
+
+inline bool operator==(const GetLingotionStatusResponseT &lhs, const GetLingotionStatusResponseT &rhs) {
+  return
+      (lhs.request_id == rhs.request_id) &&
+      (lhs.enabled == rhs.enabled) &&
+      (lhs.available == rhs.available) &&
+      (lhs.unavailable_reason == rhs.unavailable_reason) &&
+      (lhs.folder == rhs.folder) &&
+      (lhs.licence == rhs.licence) &&
+      (lhs.voice_count == rhs.voice_count);
+}
+
+inline bool operator!=(const GetLingotionStatusResponseT &lhs, const GetLingotionStatusResponseT &rhs) {
+    return !(lhs == rhs);
+}
+
+
+inline GetLingotionStatusResponseT *GetLingotionStatusResponse::UnPack(const ::flatbuffers::resolver_function_t *_resolver) const {
+  auto _o = std::unique_ptr<GetLingotionStatusResponseT>(new GetLingotionStatusResponseT());
+  UnPackTo(_o.get(), _resolver);
+  return _o.release();
+}
+
+inline void GetLingotionStatusResponse::UnPackTo(GetLingotionStatusResponseT *_o, const ::flatbuffers::resolver_function_t *_resolver) const {
+  (void)_o;
+  (void)_resolver;
+  { auto _e = request_id(); _o->request_id = _e; }
+  { auto _e = enabled(); _o->enabled = _e; }
+  { auto _e = available(); _o->available = _e; }
+  { auto _e = unavailable_reason(); if (_e) _o->unavailable_reason = _e->str(); }
+  { auto _e = folder(); if (_e) _o->folder = _e->str(); }
+  { auto _e = licence(); _o->licence = _e; }
+  { auto _e = voice_count(); _o->voice_count = _e; }
+}
+
+inline ::flatbuffers::Offset<GetLingotionStatusResponse> GetLingotionStatusResponse::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const GetLingotionStatusResponseT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  return CreateGetLingotionStatusResponse(_fbb, _o, _rehasher);
+}
+
+inline ::flatbuffers::Offset<GetLingotionStatusResponse> CreateGetLingotionStatusResponse(::flatbuffers::FlatBufferBuilder &_fbb, const GetLingotionStatusResponseT *_o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  (void)_rehasher;
+  (void)_o;
+  struct _VectorArgs { ::flatbuffers::FlatBufferBuilder *__fbb; const GetLingotionStatusResponseT* __o; const ::flatbuffers::rehasher_function_t *__rehasher; } _va = { &_fbb, _o, _rehasher}; (void)_va;
+  auto _request_id = _o->request_id;
+  auto _enabled = _o->enabled;
+  auto _available = _o->available;
+  auto _unavailable_reason = _o->unavailable_reason.empty() ? 0 : _fbb.CreateString(_o->unavailable_reason);
+  auto _folder = _o->folder.empty() ? 0 : _fbb.CreateString(_o->folder);
+  auto _licence = _o->licence;
+  auto _voice_count = _o->voice_count;
+  return Tryll::CreateGetLingotionStatusResponse(
+      _fbb,
+      _request_id,
+      _enabled,
+      _available,
+      _unavailable_reason,
+      _folder,
+      _licence,
+      _voice_count);
 }
 
 
@@ -24920,6 +25902,22 @@ inline bool VerifyMessageBody(::flatbuffers::Verifier &verifier, const void *obj
       auto ptr = reinterpret_cast<const Tryll::SetAgentDeliveryModeRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
+    case MessageBody_ImportLingotionPackRequest: {
+      auto ptr = reinterpret_cast<const Tryll::ImportLingotionPackRequest *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case MessageBody_ImportLingotionPackResponse: {
+      auto ptr = reinterpret_cast<const Tryll::ImportLingotionPackResponse *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case MessageBody_GetLingotionStatusRequest: {
+      auto ptr = reinterpret_cast<const Tryll::GetLingotionStatusRequest *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case MessageBody_GetLingotionStatusResponse: {
+      auto ptr = reinterpret_cast<const Tryll::GetLingotionStatusResponse *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
     default: return true;
   }
 }
@@ -25323,6 +26321,22 @@ inline void *MessageBodyUnion::UnPack(const void *obj, MessageBody type, const :
       auto ptr = reinterpret_cast<const Tryll::SetAgentDeliveryModeRequest *>(obj);
       return ptr->UnPack(resolver);
     }
+    case MessageBody_ImportLingotionPackRequest: {
+      auto ptr = reinterpret_cast<const Tryll::ImportLingotionPackRequest *>(obj);
+      return ptr->UnPack(resolver);
+    }
+    case MessageBody_ImportLingotionPackResponse: {
+      auto ptr = reinterpret_cast<const Tryll::ImportLingotionPackResponse *>(obj);
+      return ptr->UnPack(resolver);
+    }
+    case MessageBody_GetLingotionStatusRequest: {
+      auto ptr = reinterpret_cast<const Tryll::GetLingotionStatusRequest *>(obj);
+      return ptr->UnPack(resolver);
+    }
+    case MessageBody_GetLingotionStatusResponse: {
+      auto ptr = reinterpret_cast<const Tryll::GetLingotionStatusResponse *>(obj);
+      return ptr->UnPack(resolver);
+    }
     default: return nullptr;
   }
 }
@@ -25714,6 +26728,22 @@ inline ::flatbuffers::Offset<void> MessageBodyUnion::Pack(::flatbuffers::FlatBuf
       auto ptr = reinterpret_cast<const Tryll::SetAgentDeliveryModeRequestT *>(value);
       return CreateSetAgentDeliveryModeRequest(_fbb, ptr, _rehasher).Union();
     }
+    case MessageBody_ImportLingotionPackRequest: {
+      auto ptr = reinterpret_cast<const Tryll::ImportLingotionPackRequestT *>(value);
+      return CreateImportLingotionPackRequest(_fbb, ptr, _rehasher).Union();
+    }
+    case MessageBody_ImportLingotionPackResponse: {
+      auto ptr = reinterpret_cast<const Tryll::ImportLingotionPackResponseT *>(value);
+      return CreateImportLingotionPackResponse(_fbb, ptr, _rehasher).Union();
+    }
+    case MessageBody_GetLingotionStatusRequest: {
+      auto ptr = reinterpret_cast<const Tryll::GetLingotionStatusRequestT *>(value);
+      return CreateGetLingotionStatusRequest(_fbb, ptr, _rehasher).Union();
+    }
+    case MessageBody_GetLingotionStatusResponse: {
+      auto ptr = reinterpret_cast<const Tryll::GetLingotionStatusResponseT *>(value);
+      return CreateGetLingotionStatusResponse(_fbb, ptr, _rehasher).Union();
+    }
     default: return 0;
   }
 }
@@ -26102,6 +27132,22 @@ inline MessageBodyUnion::MessageBodyUnion(const MessageBodyUnion &u) : type(u.ty
     }
     case MessageBody_SetAgentDeliveryModeRequest: {
       value = new Tryll::SetAgentDeliveryModeRequestT(*reinterpret_cast<Tryll::SetAgentDeliveryModeRequestT *>(u.value));
+      break;
+    }
+    case MessageBody_ImportLingotionPackRequest: {
+      value = new Tryll::ImportLingotionPackRequestT(*reinterpret_cast<Tryll::ImportLingotionPackRequestT *>(u.value));
+      break;
+    }
+    case MessageBody_ImportLingotionPackResponse: {
+      value = new Tryll::ImportLingotionPackResponseT(*reinterpret_cast<Tryll::ImportLingotionPackResponseT *>(u.value));
+      break;
+    }
+    case MessageBody_GetLingotionStatusRequest: {
+      value = new Tryll::GetLingotionStatusRequestT(*reinterpret_cast<Tryll::GetLingotionStatusRequestT *>(u.value));
+      break;
+    }
+    case MessageBody_GetLingotionStatusResponse: {
+      value = new Tryll::GetLingotionStatusResponseT(*reinterpret_cast<Tryll::GetLingotionStatusResponseT *>(u.value));
       break;
     }
     default:
@@ -26588,6 +27634,26 @@ inline void MessageBodyUnion::Reset() {
     }
     case MessageBody_SetAgentDeliveryModeRequest: {
       auto ptr = reinterpret_cast<Tryll::SetAgentDeliveryModeRequestT *>(value);
+      delete ptr;
+      break;
+    }
+    case MessageBody_ImportLingotionPackRequest: {
+      auto ptr = reinterpret_cast<Tryll::ImportLingotionPackRequestT *>(value);
+      delete ptr;
+      break;
+    }
+    case MessageBody_ImportLingotionPackResponse: {
+      auto ptr = reinterpret_cast<Tryll::ImportLingotionPackResponseT *>(value);
+      delete ptr;
+      break;
+    }
+    case MessageBody_GetLingotionStatusRequest: {
+      auto ptr = reinterpret_cast<Tryll::GetLingotionStatusRequestT *>(value);
+      delete ptr;
+      break;
+    }
+    case MessageBody_GetLingotionStatusResponse: {
+      auto ptr = reinterpret_cast<Tryll::GetLingotionStatusResponseT *>(value);
       delete ptr;
       break;
     }

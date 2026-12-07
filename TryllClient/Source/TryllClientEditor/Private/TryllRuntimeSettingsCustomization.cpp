@@ -16,6 +16,7 @@
 #include "TryllSubsystem.h"
 
 #include "DesktopPlatformModule.h"
+#include "HAL/FileManager.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/Paths.h"
 #include "Widgets/Input/SButton.h"
@@ -56,6 +57,123 @@ void FTryllRuntimeSettingsCustomization::CustomizeDetails(IDetailLayoutBuilder& 
 	CustomizeLocaleRow(DetailBuilder);
 	CustomizeUserModelsRow(DetailBuilder);
 	CustomizeStorageRow(DetailBuilder);
+	CustomizeLingotionRows(DetailBuilder);
+}
+
+void FTryllRuntimeSettingsCustomization::CustomizeLingotionRows(IDetailLayoutBuilder& DetailBuilder)
+{
+	const UClass* SettingsClass = UTryllRuntimeSettings::StaticClass();
+	TSharedPtr<IPropertyHandle> Enabled = DetailBuilder.GetProperty(
+		GET_MEMBER_NAME_CHECKED(UTryllRuntimeSettings, bEnableLingotion), SettingsClass);
+	TSharedPtr<IPropertyHandle> Folder = DetailBuilder.GetProperty(
+		GET_MEMBER_NAME_CHECKED(UTryllRuntimeSettings, LingotionFolder), SettingsClass);
+	TSharedPtr<IPropertyHandle> Key = DetailBuilder.GetProperty(
+		GET_MEMBER_NAME_CHECKED(UTryllRuntimeSettings, LingotionLicenceKey), SettingsClass);
+	if (!Enabled.IsValid() || !Folder.IsValid())
+	{
+		return;
+	}
+
+	DetailBuilder.HideProperty(Folder);
+	const TAttribute<EVisibility> WhenEnabled = TAttribute<EVisibility>::CreateLambda([Enabled]
+	{
+		bool bOn = false;
+		Enabled->GetValue(bOn);
+		return bOn ? EVisibility::Visible : EVisibility::Collapsed;
+	});
+
+	// Explicit order: checkbox, folder, help, licence key.
+	IDetailCategoryBuilder& Category = DetailBuilder.EditCategory(TEXT("Lingotion"));
+	Category.AddProperty(Enabled);
+
+	Category.AddCustomRow(LOCTEXT("LingotionFolderFilter", "Lingotion folder"))
+	.Visibility(WhenEnabled)
+	.NameContent()
+	[
+		Folder->CreatePropertyNameWidget()
+	]
+	.ValueContent()
+	.MinDesiredWidth(360.f)
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1.f)
+		[
+			SNew(SEditableTextBox)
+			.Text_Lambda([Folder]
+			{
+				FString Value;
+				Folder->GetValue(Value);
+				return FText::FromString(Value);
+			})
+			// PostEditChangeProperty normalizes the value, rejects a bad one and
+			// restarts a running server.
+			.OnTextCommitted_Lambda([Folder](const FText& NewText, ETextCommit::Type)
+			{
+				Folder->SetValue(NewText.ToString());
+			})
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f, 0.f, 0.f, 0.f)
+		[
+			SNew(SButton)
+			.Text(LOCTEXT("LingotionFolderBrowse", "Browse"))
+			.ToolTipText(LOCTEXT("LingotionFolderBrowseTip", "Pick a folder inside the storage root."))
+			.OnClicked_Lambda([Folder]
+			{
+				const UTryllRuntimeSettings* Settings = GetDefault<UTryllRuntimeSettings>();
+				const FString StorageRoot = UTryllRuntimeSettings::ResolveStorageDataFolderForServer(
+					Settings ? Settings->StorageDataFolder : FString(TEXT("TryllStorage")));
+				IFileManager::Get().MakeDirectory(*StorageRoot, /*Tree=*/true);
+				FString Current;
+				Folder->GetValue(Current);
+				FString Start = StorageRoot;
+				FString Normalized;
+				if (UTryllRuntimeSettings::NormalizeLingotionFolder(Current, Normalized) && !Normalized.IsEmpty()
+					&& FPaths::DirectoryExists(StorageRoot / Normalized))
+				{
+					Start = StorageRoot / Normalized;
+				}
+
+				FString Picked;
+				if (!FTryllEditorPrompts::OpenDirectoryDialog(
+						FSlateApplication::Get().FindBestParentWindowHandleForDialogs(nullptr),
+						TEXT("Lingotion folder (inside the storage root)"), Start, Picked)
+					|| Picked.IsEmpty())
+				{
+					return FReply::Handled();
+				}
+				FString Relative;
+				FString Error;
+				if (!UTryllRuntimeSettings::TryLingotionFolderFromPicked(StorageRoot, Picked, Relative, Error))
+				{
+					FTryllEditorPrompts::Open(EAppMsgType::Ok, FText::FromString(Error),
+						LOCTEXT("LingotionFolderTitle", "Lingotion folder"));
+					return FReply::Handled();
+				}
+				Folder->SetValue(Relative);
+				return FReply::Handled();
+			})
+		]
+	];
+
+	Category.AddCustomRow(LOCTEXT("LingotionHelpFilter", "Lingotion help"))
+	.Visibility(WhenEnabled)
+	.WholeRowContent()
+	[
+		SNew(STextBlock)
+		.AutoWrapText(true)
+		.ColorAndOpacity(FSlateColor(FLinearColor(0.60f, 0.62f, 0.66f)))
+		.Text(LOCTEXT("LingotionHelp",
+			"Import voices with \"Import Lingotion voice...\" in the Tryll Model Manager. They are kept "
+			"in this folder inside the storage root; like other models, a voice ships only when it is "
+			"registered as Production. Changing the folder does not move voices you already imported: "
+			"they stay in the old folder. Move the folder in Explorer first if you want to keep them. "
+			"Voices are licensed per game title from Lingotion."))
+	];
+
+	if (Key.IsValid())
+	{
+		Category.AddProperty(Key);
+	}
 }
 
 void FTryllRuntimeSettingsCustomization::CustomizeUserModelsRow(IDetailLayoutBuilder& DetailBuilder)

@@ -126,6 +126,8 @@ TArray<FTryllModelInfo> ModelsFrom(const ::Tryll::ListModelsResponseT* Resp)
 		Info.ToolCallSupport = UTF8_TO_TCHAR(Model->tool_call_support.c_str());
 		Info.ContextSize = Model->context_size;
 		Info.LocalPath = UTF8_TO_TCHAR(Model->local_path.c_str());
+		Info.Provider = UTF8_TO_TCHAR(Model->provider.c_str());
+		Info.FootprintBytes = static_cast<int64>(Model->footprint_bytes);
 		for (const std::string& File : Model->files)
 		{
 			Info.Files.Add(UTF8_TO_TCHAR(File.c_str()));
@@ -197,6 +199,18 @@ TArray<FTryllModelInfo> ModelsFrom(const ::Tryll::ListModelsResponseT* Resp)
 				Tag.Kind         = UTF8_TO_TCHAR(T->kind.c_str());
 				Tag.Verification = UTF8_TO_TCHAR(T->verification.c_str());
 				Out.InlineTags.Add(MoveTemp(Tag));
+			}
+			Out.bLoudness = Caps->loudness;
+			for (const std::unique_ptr<::Tryll::TtsEmotionInfoT>& E : Caps->emotions)
+			{
+				if (!E)
+				{
+					continue;
+				}
+				FTryllTtsEmotion Emotion;
+				Emotion.Name  = UTF8_TO_TCHAR(E->name.c_str());
+				Emotion.Guide = UTF8_TO_TCHAR(E->guide.c_str());
+				Out.Emotions.Add(MoveTemp(Emotion));
 			}
 		}
 		Models.Add(MoveTemp(Info));
@@ -361,6 +375,82 @@ void FTryllSessionCalls::GetMemoryConsumption(
 			if (LocalComplete)
 			{
 				LocalComplete(Error.IsOk() ? Snap : FTryllMemorySnapshot{}, Error.IsOk());
+			}
+		},
+		{});
+}
+
+void FTryllSessionCalls::ImportLingotionPack(
+	FTryllConnection* Connection,
+	const void* Owner,
+	const FString& PackPath,
+	TFunction<void(const TArray<FString>&, const FTryllError&)> OnComplete)
+{
+	if (!Connection)
+	{
+		if (OnComplete)
+		{
+			OnComplete({}, NoConnection());
+		}
+		return;
+	}
+	Calls::ImportLingotionPack(
+		*Connection,
+		Owner,
+		PackPath,
+		[OnComplete = MoveTemp(OnComplete)](
+			TUniquePtr<::Tryll::ImportLingotionPackResponseT> Resp,
+			const FTryllError& Error)
+		{
+			TArray<FString> Added;
+			if (Error.IsOk() && Resp)
+			{
+				for (const std::string& Name : Resp->added_models)
+				{
+					Added.Add(UTF8_TO_TCHAR(Name.c_str()));
+				}
+			}
+			if (OnComplete)
+			{
+				OnComplete(Added, Error);
+			}
+		},
+		{});
+}
+
+void FTryllSessionCalls::GetLingotionStatus(
+	FTryllConnection* Connection,
+	const void* Owner,
+	TFunction<void(const FTryllLingotionStatus&, const FTryllError&)> OnComplete)
+{
+	if (!Connection)
+	{
+		if (OnComplete)
+		{
+			OnComplete({}, NoConnection());
+		}
+		return;
+	}
+	Calls::GetLingotionStatus(
+		*Connection,
+		Owner,
+		[OnComplete = MoveTemp(OnComplete)](
+			TUniquePtr<::Tryll::GetLingotionStatusResponseT> Resp,
+			const FTryllError& Error)
+		{
+			FTryllLingotionStatus Status;
+			if (Error.IsOk() && Resp)
+			{
+				Status.bEnabled = Resp->enabled;
+				Status.bAvailable = Resp->available;
+				Status.UnavailableReason = UTF8_TO_TCHAR(Resp->unavailable_reason.c_str());
+				Status.Folder = UTF8_TO_TCHAR(Resp->folder.c_str());
+				Status.Licence = static_cast<ETryllLingotionLicenceStatus>(Resp->licence);
+				Status.VoiceCount = static_cast<int32>(Resp->voice_count);
+			}
+			if (OnComplete)
+			{
+				OnComplete(Status, Error);
 			}
 		},
 		{});

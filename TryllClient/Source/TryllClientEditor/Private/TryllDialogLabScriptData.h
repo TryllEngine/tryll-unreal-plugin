@@ -24,6 +24,7 @@ struct TRYLLCLIENTEDITOR_API FTryllLabCheckSpec
 	static const TCHAR* TypeWordCount;
 	static const TCHAR* TypeIntentIs;
 	static const TCHAR* TypeIntentNotFound;
+	static const TCHAR* TypeIntentUnsure;
 	static const TCHAR* TypeAttributeEquals;
 	static const TCHAR* TypeAttributeInRange;
 	static const TCHAR* TypeCallsTool;

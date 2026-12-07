@@ -153,6 +153,15 @@ private:
 	void RequestList();
 	void HandleListModelsOk(const TArray<FTryllModelInfo>& NewModels);
 
+	// Lingotion voices: import button state, refreshed with every model list.
+	void RefreshLingotionStatus();
+	void OnImportLingotion();
+	FText LingotionImportTooltip() const;
+	FTryllLingotionStatus LingotionStatus;
+	bool bLingotionImporting = false;
+	/** Voices this panel imported; registered as Experimental once the list has them. */
+	TSet<FString> LingotionToRegister;
+
 	// Subscribed to the shared UTryllEditorSubsystem's native delegates.
 	void HandleConnectionChanged(bool bConnected);
 	void HandleCreateSessionComplete(bool bSuccess);

@@ -20,7 +20,7 @@
 #include <string_view>
 namespace {
 static_assert(
-    std::string_view("b5fd85e0d11e") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
+    std::string_view("5dafbcb50908") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
     "Tryll codegen inconsistent: this file was generated against a different fingerprint than "
     "CodegenFingerprint.gen.h. You likely ran a partial codegen subcommand. "
     "Run cmake --build in tryll/ or tryll_codegen.py all.");
@@ -38,9 +38,9 @@ TRYLLCLIENT_API void WriteMessage(FTryllJsonWriter& Writer, const std::uint8_t* 
     const std::vector<FTryllOmittedField>& Omitted);
 TRYLLCLIENT_API void WriteLocal(FTryllJsonWriter& Writer, const std::uint8_t* Data, std::size_t Size,
     const std::vector<FTryllOmittedField>& Omitted);
-TRYLLCLIENT_API [[nodiscard]] std::vector<std::uint8_t> StripMessage(const std::uint8_t* Data, std::size_t Size,
+[[nodiscard]] TRYLLCLIENT_API std::vector<std::uint8_t> StripMessage(const std::uint8_t* Data, std::size_t Size,
     std::vector<FTryllOmittedField>& Omitted);
-TRYLLCLIENT_API [[nodiscard]] std::string Label(::Tryll::MessageBody Body, const std::uint8_t* Data, std::size_t Size);
+[[nodiscard]] TRYLLCLIENT_API std::string Label(::Tryll::MessageBody Body, const std::uint8_t* Data, std::size_t Size);
 TRYLLCLIENT_API void ReadScope(const std::uint8_t* Data, std::size_t Size, ::Tryll::MessageBody& Body,
     std::uint64_t& RequestId, std::uint64_t& AgentId, std::uint64_t& VoiceInputId);
 
@@ -71,7 +71,7 @@ struct FTryllLogTable
     int FieldCount;
 };
 
-TRYLLCLIENT_API [[nodiscard]] const FTryllLogTable* FindTable(const char* Name);
+[[nodiscard]] TRYLLCLIENT_API const FTryllLogTable* FindTable(const char* Name);
 
 } // namespace Tryll::AgentLog
 

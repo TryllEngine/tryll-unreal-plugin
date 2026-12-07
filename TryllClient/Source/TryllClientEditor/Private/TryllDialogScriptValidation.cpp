@@ -142,6 +142,7 @@ bool FTryllDialogScriptValidation::TryValidateCheck(
 	};
 
 	const bool bNeedsGraph = Type == FTryllLabCheckSpec::TypeIntentIs || Type == FTryllLabCheckSpec::TypeIntentNotFound
+		|| Type == FTryllLabCheckSpec::TypeIntentUnsure
 		|| Type == FTryllLabCheckSpec::TypeAttributeEquals || Type == FTryllLabCheckSpec::TypeAttributeInRange
 		|| Type == FTryllLabCheckSpec::TypeCallsTool || Type == FTryllLabCheckSpec::TypeCallsNoTool;
 	if (bSeeded && bNeedsGraph)
@@ -177,7 +178,8 @@ bool FTryllDialogScriptValidation::TryValidateCheck(
 	{
 		return Fail(Prefix + TEXT(" has an intent check with no expected label."));
 	}
-	if ((Type == FTryllLabCheckSpec::TypeIntentIs || Type == FTryllLabCheckSpec::TypeIntentNotFound)
+	if ((Type == FTryllLabCheckSpec::TypeIntentIs || Type == FTryllLabCheckSpec::TypeIntentNotFound
+			|| Type == FTryllLabCheckSpec::TypeIntentUnsure)
 		&& (Check.Node.Contains(TEXT("|")) || Check.Intent.Contains(TEXT("|"))))
 	{
 		return Fail(Prefix + TEXT(": intent check names must not contain \"|\"."));
@@ -275,7 +277,10 @@ TArray<FString> FTryllDialogScriptValidation::CollectIntentCheckWarnings(
 		for (const FTryllLabCheckSpec& Check : Script.Steps[Index].Checks)
 		{
 			const bool bIs = Check.Type == FTryllLabCheckSpec::TypeIntentIs;
-			if (!Check.bEnabled || (!bIs && Check.Type != FTryllLabCheckSpec::TypeIntentNotFound))
+			const bool bIntent = bIs
+				|| Check.Type == FTryllLabCheckSpec::TypeIntentNotFound
+				|| Check.Type == FTryllLabCheckSpec::TypeIntentUnsure;
+			if (!Check.bEnabled || !bIntent)
 			{
 				continue;
 			}

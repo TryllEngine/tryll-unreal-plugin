@@ -110,6 +110,13 @@ TArray<FTryllWorkflowModelRef> FTryllWorkflowModelRefs::CollectVoice(const FTryl
 	return Out;
 }
 
+bool FTryllWorkflowModelRefs::IsLingotionVoiceName(const FString& ModelName)
+{
+	// The server names Lingotion voices "Lingotion: <voice> (<size>)". The build stages
+	// them out of the Lingotion folder (TryllClient.Build.cs), not the models folder.
+	return ModelName.StartsWith(TEXT("Lingotion: "), ESearchCase::CaseSensitive);
+}
+
 TArray<FTryllWorkflowModelViolation> FTryllWorkflowModelRefs::FindNonProductionVoiceRefs(
 	const FTryllVoiceProfileData& Voice,
 	const UTryllModelManifest* Manifest)

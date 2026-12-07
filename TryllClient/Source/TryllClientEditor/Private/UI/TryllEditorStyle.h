@@ -25,10 +25,17 @@ struct TRYLLCLIENTEDITOR_API FTryllEditorStyle
 			: FMath::Pow((Channel + 0.055f) / 1.055f, 2.4f);
 	}
 
-	static FLinearColor Srgb(float R, float G, float B, float A = 1.0f)
+	static FLinearColor Srgb(float R, float G, float B, float A)
 	{
 		return FLinearColor(
 			SrgbChannelToLinear(R), SrgbChannelToLinear(G), SrgbChannelToLinear(B), A);
+	}
+
+	// An overload, not a default argument: the static colours below are initialised inside
+	// the class, where Clang cannot use a default argument of a member of the same class.
+	static FLinearColor Srgb(float R, float G, float B)
+	{
+		return Srgb(R, G, B, 1.0f);
 	}
 
 	static FLinearColor Hex(const TCHAR* Value)

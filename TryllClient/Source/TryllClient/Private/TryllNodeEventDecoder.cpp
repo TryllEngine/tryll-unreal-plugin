@@ -63,6 +63,34 @@ FTryllDecodedNodeEvent TryllDecodeNodeEvent(
 		Out.Intent.RecordIndex = FCString::Atoi64(*WireValue(WirePairs, TEXT("record_index")));
 		Out.Intent.Distance = FCString::Atof(*WireValue(WirePairs, TEXT("distance")));
 		Out.Intent.NotFoundReason = WireValue(WirePairs, TEXT("not_found_reason"));
+		Out.Intent.Status = WireValue(WirePairs, TEXT("status"));
+		if (Out.Intent.Status.IsEmpty())
+		{
+			if (Out.Intent.NotFoundReason.IsEmpty())
+				Out.Intent.Status = TEXT("found");
+			else if (Out.Intent.NotFoundReason == TEXT("below_margin"))
+				Out.Intent.Status = TEXT("unsure");
+			else
+				Out.Intent.Status = TEXT("not_found");
+		}
+		Out.Intent.RunnerUpIntent = WireValue(WirePairs, TEXT("runner_up_intent"));
+		Out.Intent.PolicyClass = WireValue(WirePairs, TEXT("policy_class"));
+		const FString RunnerUpDistance = WireValue(WirePairs, TEXT("runner_up_distance"));
+		const FString Margin = WireValue(WirePairs, TEXT("margin"));
+		Out.Intent.bHasRunnerUp = !RunnerUpDistance.IsEmpty();
+		Out.Intent.bHasMargin = !Margin.IsEmpty();
+		if (Out.Intent.bHasRunnerUp)
+			Out.Intent.RunnerUpDistance = FCString::Atof(*RunnerUpDistance);
+		if (Out.Intent.bHasMargin)
+			Out.Intent.Margin = FCString::Atof(*Margin);
+		const FString Probability = WireValue(WirePairs, TEXT("probability"));
+		const FString RunnerUpProbability = WireValue(WirePairs, TEXT("runner_up_probability"));
+		Out.Intent.bHasProbability = !Probability.IsEmpty();
+		Out.Intent.bHasRunnerUpProbability = !RunnerUpProbability.IsEmpty();
+		if (Out.Intent.bHasProbability)
+			Out.Intent.Probability = FCString::Atof(*Probability);
+		if (Out.Intent.bHasRunnerUpProbability)
+			Out.Intent.RunnerUpProbability = FCString::Atof(*RunnerUpProbability);
 	}
 	else if (EventType == TEXT("intent_llm_classified"))
 	{

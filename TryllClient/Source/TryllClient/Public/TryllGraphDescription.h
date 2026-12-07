@@ -170,6 +170,21 @@ enum class ETryllRetrievalMode : uint8
 };
 
 /**
+ * How ClassifyIntent scores a label.
+ * Mirrors IntentMatchMode in common_enums.fbs — ordinals must stay in sync.
+ */
+UENUM(BlueprintType)
+enum class ETryllIntentMatchMode : uint8
+{
+	/** Distance to the closest example of the label. */
+	NearestExample = 0,
+	/** Distance to the mean of the label's examples. */
+	LabelCentroid  = 1,
+	/** A classifier trained on every label's examples when the knowledge base is baked. */
+	LinearHead     = 2,
+};
+
+/**
  * How Retrieve addresses a knowledge source.
  * Mirrors KnowledgeSourceKind in common_enums.fbs — ordinals must stay in sync.
  */

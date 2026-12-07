@@ -3,6 +3,7 @@
 // This file is part of Tryll Engine and is licensed under the Tryll Engine License; see LICENSE.md shipped with this plugin. By using this file, you accept that License.
 
 #include "TryllEditorSubsystem.h"
+#include "TryllClientIdentity.h"
 
 #include "ClientWire.h"
 #include "TryllClientModule.h"
@@ -369,6 +370,28 @@ FString LaunchModeForReuse()
 	return FTryllManagedServerProcess::ResolveLaunchMode();
 }
 
+FString RememberedLingotionForPort(int32 Port)
+{
+	FString Stored;
+	GConfig->GetString(
+		LlamaCppBackendConfigSection,
+		*PortScopedConfigKey(TEXT("LastLingotion"), Port),
+		Stored,
+		GEditorPerProjectIni);
+	return Stored;
+}
+
+void RememberLingotion(FString& SessionValue, int32 Port, const FString& LaunchKey)
+{
+	SessionValue = LaunchKey;
+	GConfig->SetString(
+		LlamaCppBackendConfigSection,
+		*PortScopedConfigKey(TEXT("LastLingotion"), Port),
+		*LaunchKey,
+		GEditorPerProjectIni);
+	GConfig->Flush(false, GEditorPerProjectIni);
+}
+
 FString RememberedModeForPort(int32 Port)
 {
 	FString Stored;
@@ -546,9 +569,11 @@ bool UTryllEditorSubsystem::TryLaunch(
 	const FString WantedProjectName = ProjectNameForLaunch();
 	const FString WantedProjectDir = ProjectDirForLaunch();
 	const FString WantedUserCatalog = UserModelsCatalogForLaunch();
+	const FString WantedLingotion = FTryllManagedServerProcess::LingotionLaunchKey();
 	if (Server.IsRunning())
 	{
-		if (!LlamaCppBackendMatchesReuse(LastLlamaCppBackend, WantedBackend)
+		if (!SaveRootMatchesReuse(LastLingotion, WantedLingotion)
+			|| !LlamaCppBackendMatchesReuse(LastLlamaCppBackend, WantedBackend)
 			|| !SaveRootMatchesReuse(LastSaveRoot, WantedSaveRoot)
 			|| !SaveRootMatchesReuse(LastStorageRoot, WantedStorageRoot)
 			|| !SaveRootMatchesReuse(LastProjectName, WantedProjectName)
@@ -570,6 +595,9 @@ bool UTryllEditorSubsystem::TryLaunch(
 	if (Abs.IsEmpty() || !FPaths::FileExists(Abs))
 	{
 		OutError = FString::Printf(TEXT("bundled server exe not found (resolved to '%s')."), *Abs);
+#if PLATFORM_MAC
+		OutError += TEXT(" Download the server from Window > Tryll > Tryll Welcome.");
+#endif
 		return false;
 	}
 
@@ -597,7 +625,8 @@ bool UTryllEditorSubsystem::TryLaunch(
 			&& SaveRootMatchesReuse(RememberedName, WantedProjectName)
 			&& SaveRootMatchesReuse(RememberedDir, WantedProjectDir)
 			&& SaveRootMatchesReuse(RememberedCatalog, WantedUserCatalog)
-			&& SaveRootMatchesReuse(RememberedModeForPort(KnownPort), LaunchModeForReuse()))
+			&& SaveRootMatchesReuse(RememberedModeForPort(KnownPort), LaunchModeForReuse())
+			&& SaveRootMatchesReuse(RememberedLingotionForPort(KnownPort), WantedLingotion))
 		{
 			UE_LOG(LogTryll, Log,
 				TEXT("TryllEditorSubsystem: port %d already in use by a verified Tryll server — reusing."),
@@ -610,6 +639,7 @@ bool UTryllEditorSubsystem::TryLaunch(
 			LastProjectDir = WantedProjectDir;
 			LastUserModelsCatalog = WantedUserCatalog;
 			LastMode = LaunchModeForReuse();
+			LastLingotion = WantedLingotion;
 			return true;
 		}
 		UE_LOG(LogTryll, Warning,
@@ -700,6 +730,7 @@ bool UTryllEditorSubsystem::TryLaunch(
 			RememberStorageRoot(LastStorageRoot, ListenPort, WantedStorageRoot);
 			RememberProjectName(LastProjectName, ListenPort, WantedProjectName);
 			RememberMode(LastMode, ListenPort, LaunchModeForReuse());
+		RememberLingotion(LastLingotion, ListenPort, WantedLingotion);
 			RememberProjectDir(LastProjectDir, ListenPort, WantedProjectDir);
 			RememberUserModelsCatalog(LastUserModelsCatalog, ListenPort, WantedUserCatalog);
 			return true;
@@ -1093,7 +1124,11 @@ void UTryllEditorSubsystem::AdoptRelaunchedServer()
 	{
 		return;
 	}
+	// The panels (Model Manager, Chat) worked on a session; the new server has
+	// none. Recreate it on reconnect even when bAutoCreateSession is off.
+	const bool bHadSession = bSessionConfigured || bCreateSessionInFlight;
 	Disconnect();
+	bRecreateSessionOnConnect = bHadSession;
 	Connect();
 }
 
@@ -1149,6 +1184,9 @@ void UTryllEditorSubsystem::Disconnect()
 		TEXT("UTryllEditorSubsystem: Disconnect — tearing down shared connection (session id was %lld)"),
 		GetSessionId());
 
+	// A plain disconnect cancels a pending relaunch recreate; AdoptRelaunchedServer
+	// sets it again after calling this.
+	bRecreateSessionOnConnect = false;
 	DrainPendingRequests(FTryllError(ETryllErrorCode::ConnectionDropped, TEXT("Connection dropped")));
 	InvalidateConnectionEpoch(/*bNotifyDisconnected=*/false);
 
@@ -1341,6 +1379,8 @@ void UTryllEditorSubsystem::CreateSession(
 		GameName,
 		Locale,
 		ModelConfig,
+		TryllClientIdentity::Runtime(),
+		TryllClientIdentity::Platform(),
 		[WeakThis](TUniquePtr<::Tryll::CreateSessionResponseT> Resp, const FTryllError& Error)
 		{
 			UTryllEditorSubsystem* Self = WeakThis.Get();
@@ -1889,6 +1929,21 @@ void UTryllEditorSubsystem::RequestDeleteModel(const FString& ModelName)
 		});
 }
 
+void UTryllEditorSubsystem::RequestImportLingotionPack(
+	const FString& PackPath,
+	TFunction<void(const TArray<FString>&, const FTryllError&)> OnComplete)
+{
+	Tryll::Client::FTryllSessionCalls::ImportLingotionPack(
+		Connection.Get(), this, PackPath, MoveTemp(OnComplete));
+}
+
+void UTryllEditorSubsystem::RequestLingotionStatus(
+	TFunction<void(const FTryllLingotionStatus&, const FTryllError&)> OnComplete)
+{
+	Tryll::Client::FTryllSessionCalls::GetLingotionStatus(
+		Connection.Get(), this, MoveTemp(OnComplete));
+}
+
 // ── Internal registration ────────────────────────────────────────────────────────
 
 void UTryllEditorSubsystem::RegisterAgent(std::uint64_t AgentId, TWeakPtr<FTryllAgent> Agent)
@@ -2118,8 +2173,9 @@ bool UTryllEditorSubsystem::HandleConnectionState(const FTryllConnEvent& Event)
 		{
 			return false;
 		}
-		if (GetDefault<UTryllRuntimeSettings>()->bAutoCreateSession)
+		if (GetDefault<UTryllRuntimeSettings>()->bAutoCreateSession || bRecreateSessionOnConnect)
 		{
+			bRecreateSessionOnConnect = false;
 			CreateSessionFromSettings();
 		}
 		LastOwnerError.Reset();

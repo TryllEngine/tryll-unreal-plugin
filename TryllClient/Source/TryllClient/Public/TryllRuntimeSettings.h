@@ -55,7 +55,7 @@ class TRYLLCLIENT_API UTryllRuntimeSettings : public UDeveloperSettings
 public:
 	virtual FName GetCategoryName() const override { return TEXT("Plugins"); }
 
-	/** Spawn the bundled tryll_server.exe on Initialize. Set false to run a server yourself. */
+	/** Spawn the bundled tryll_server on Initialize. Set false to run a server yourself. */
 	UPROPERTY(EditAnywhere, Config, Category = "Server")
 	bool bAutoLaunchServer = true;
 
@@ -85,11 +85,8 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Server")
 	ETryllLlamaCppBackend LlamaCppBackend = ETryllLlamaCppBackend::Vulkan;
 
-	/** CLI value for --llama-backend ("vulkan" or "auto"). */
-	FString LlamaCppBackendCliValue() const
-	{
-		return LlamaCppBackend == ETryllLlamaCppBackend::Auto ? TEXT("auto") : TEXT("vulkan");
-	}
+	/** CLI value for --llama-backend ("vulkan" or "auto"). Always "auto" (Metal) on Mac. */
+	FString LlamaCppBackendCliValue() const;
 
 	/**
 	 * Known port for the shared editor server. Every in-editor launcher (PIE, the
@@ -413,4 +410,72 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, Config, Category = "Connection", meta = (ClampMin = "0.1"))
 	double ConnectionReadyTimeoutSeconds = 10.0;
+
+	// ── Lingotion (declared last so the section is last in Project Settings) ──
+
+	/**
+	 * Turns Lingotion voices on: the server gets LingotionFolder and the Tryll Model
+	 * Manager shows "Import Lingotion voice…".
+	 */
+	UPROPERTY(EditAnywhere, Config, Category = "Lingotion", meta = (
+		DisplayName = "Enable Lingotion",
+		ToolTip = "Turn on Lingotion voices, imported from .lingotion files in the Tryll Model Manager."))
+	bool bEnableLingotion = false;
+
+	/**
+	 * Folder inside the storage root that holds every imported Lingotion voice
+	 * (passed as --lingotion-dir when bEnableLingotion). Lingotion's library manages
+	 * the files; the folder is staged with TryllStorage, so every voice in it ships.
+	 */
+	UPROPERTY(EditAnywhere, Config, Category = "Lingotion", meta = (
+		DisplayName = "Folder", EditCondition = "bEnableLingotion", EditConditionHides,
+		ToolTip = "Folder inside the storage root for Lingotion voices. Builds ship only the voices registered as Production."))
+	FString LingotionFolder = TEXT("lingotion");
+
+#if WITH_EDITORONLY_DATA
+	/**
+	 * Your Lingotion licence key. Editor only and Transient: it is NOT saved to
+	 * DefaultGame.ini (which is packaged) but to DefaultEditor.ini, section
+	 * LingotionLicenceConfigSection, which is shared through version control and
+	 * never packaged. The editor passes it to its own server in an environment variable.
+	 */
+	UPROPERTY(EditAnywhere, Transient, Category = "Lingotion", meta = (
+		DisplayName = "Licence Key", EditCondition = "bEnableLingotion", EditConditionHides, PasswordField = true,
+		ToolTip = "Your Lingotion licence key. Saved in DefaultEditor.ini (never packaged) and checked by the editor's Tryll server."))
+	FString LingotionLicenceKey;
+#endif
+
+	/** DefaultEditor.ini section and key holding the Lingotion licence key. */
+	static const TCHAR* const LingotionLicenceConfigSection;
+	static const TCHAR* const LingotionLicenceConfigKey;
+
+	/** The folder the server should use: normalized LingotionFolder when enabled and valid, else empty. */
+	FString ResolveLingotionFolderForLaunch() const;
+
+	/**
+	 * The Lingotion folder as a storage-relative path with forward slashes. Returns
+	 * false when it is not a plain relative folder inside the storage root (rooted,
+	 * '..', or under models/). An empty value is valid and stays empty.
+	 */
+	static bool NormalizeLingotionFolder(const FString& Value, FString& OutRelative);
+
+	/**
+	 * Turns a folder picked in a folder dialog into a LingotionFolder value: the folder
+	 * relative to StorageRoot. False, with a message for the user, when it is outside
+	 * the storage root, is the storage root itself, or is under models/.
+	 */
+	static bool TryLingotionFolderFromPicked(
+		const FString& StorageRoot, const FString& Picked, FString& OutRelative, FString& OutError);
+
+#if WITH_EDITOR
+	/** The licence key saved in DefaultEditor.ini, or empty. Editor builds only. */
+	static FString ReadLingotionLicenceKeyFromConfig();
+	/** Save the licence key to DefaultEditor.ini (empty clears it). */
+	static void WriteLingotionLicenceKeyToConfig(const FString& Key);
+
+	/** Loads the editor-only licence key from DefaultEditor.ini. */
+	virtual void PostInitProperties() override;
+	/** The server reads the Lingotion settings at start-up: restart a running one. */
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+#endif
 };

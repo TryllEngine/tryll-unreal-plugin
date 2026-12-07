@@ -13,12 +13,12 @@
 
 #include "messages_generated.h"
 
-#include "generated/CodegenFingerprint.gen.h"
+#include "CodegenFingerprint.gen.h"
 
 #include <string_view>
 namespace {
 static_assert(
-    std::string_view("b5fd85e0d11e") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
+    std::string_view("5dafbcb50908") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
     "Tryll codegen inconsistent: this file was generated against a different fingerprint than "
     "CodegenFingerprint.gen.h. You likely ran a partial codegen subcommand. "
     "Run cmake --build in tryll/ or tryll_codegen.py all.");
@@ -1480,6 +1480,66 @@ MessageDescriptor(::Tryll::MessageBody body) noexcept
             ::Tryll::MessageBody_Ack,
             ::Tryll::MessageBody_NONE,
             ::Tryll::MessageBody_NONE,
+            "",
+            "",
+        };
+        return &kRow;
+    }
+    case ::Tryll::MessageBody_ImportLingotionPackRequest:
+    {
+        static const FTryllMessageDescriptor kRow = {
+            ::Tryll::MessageBody_ImportLingotionPackRequest,
+            "ImportLingotionPackRequest",
+            true,
+            "",
+            ::Tryll::MessageBody_ImportLingotionPackResponse,
+            ::Tryll::MessageBody_NONE,
+            ::Tryll::MessageBody_NONE,
+            "",
+            "",
+        };
+        return &kRow;
+    }
+    case ::Tryll::MessageBody_ImportLingotionPackResponse:
+    {
+        static const FTryllMessageDescriptor kRow = {
+            ::Tryll::MessageBody_ImportLingotionPackResponse,
+            "ImportLingotionPackResponse",
+            false,
+            "",
+            ::Tryll::MessageBody_NONE,
+            ::Tryll::MessageBody_NONE,
+            ::Tryll::MessageBody_ImportLingotionPackRequest,
+            "",
+            "",
+        };
+        return &kRow;
+    }
+    case ::Tryll::MessageBody_GetLingotionStatusRequest:
+    {
+        static const FTryllMessageDescriptor kRow = {
+            ::Tryll::MessageBody_GetLingotionStatusRequest,
+            "GetLingotionStatusRequest",
+            true,
+            "",
+            ::Tryll::MessageBody_GetLingotionStatusResponse,
+            ::Tryll::MessageBody_NONE,
+            ::Tryll::MessageBody_NONE,
+            "",
+            "",
+        };
+        return &kRow;
+    }
+    case ::Tryll::MessageBody_GetLingotionStatusResponse:
+    {
+        static const FTryllMessageDescriptor kRow = {
+            ::Tryll::MessageBody_GetLingotionStatusResponse,
+            "GetLingotionStatusResponse",
+            false,
+            "",
+            ::Tryll::MessageBody_NONE,
+            ::Tryll::MessageBody_NONE,
+            ::Tryll::MessageBody_GetLingotionStatusRequest,
             "",
             "",
         };

@@ -1,12 +1,12 @@
 # Tryll Engine (Unreal) — context for AI coding agents
 
-**Tryll plugin version:** 0.10.2
+**Tryll plugin version:** 0.11.0
 
 You are looking at the Tryll Unreal Engine plugin. This file is a **map, not a manual** —
 it gives you the mental model and the gotchas, then points at the full docs. Fetch a linked
 page whenever you need detail; do not guess an API from its name.
 
-- Full docs index for agents: **<https://docs.tryllengine.com/v0.10/llms.txt>**
+- Full docs index for agents: **<https://docs.tryllengine.com/v0.11/llms.txt>**
 - Every page below is also available as clean Markdown by swapping `.html` → `.md`.
 - **If this file and the docs disagree, the docs win.** This file ships frozen inside the
   plugin; the site tracks the current release.
@@ -17,7 +17,9 @@ page whenever you need detail; do not guess an API from its name.
 
 Tryll runs **small language models on the player's own machine**. A C++ TCP server
 (`tryll_server.exe`, bundled in this plugin under
-`Binaries/ThirdParty/TryllServer/Default/`) hosts the models; your C++ or Blueprint code
+`Binaries/ThirdParty/TryllServer/Default/`; on a Mac `tryll_server`, which is experimental:
+no Tryll release contains macOS binaries yet, so build it from source, see
+<https://docs.tryllengine.com/v0.11/getting-started/macos-support.md>) hosts the models; your C++ or Blueprint code
 drives it over a binary FlatBuffers protocol. No cloud API, no API keys, no per-token
 cost, works offline.
 
@@ -42,8 +44,8 @@ once and re-walked on every user turn.
 
 Read these two pages before writing any graph:
 
-- <https://docs.tryllengine.com/v0.10/concepts/workflows-graphs-nodes.md>
-- <https://docs.tryllengine.com/v0.10/concepts/slots-and-inter-node-value-passing.md>
+- <https://docs.tryllengine.com/v0.11/concepts/workflows-graphs-nodes.md>
+- <https://docs.tryllengine.com/v0.11/concepts/slots-and-inter-node-value-passing.md>
 
 ## Things that differ from cloud LLM SDKs
 
@@ -102,7 +104,7 @@ These are the mistakes an agent makes by pattern-matching on OpenAI/Anthropic SD
 | Configure host/port/auto-launch/llama.cpp GPU API/storage root | `UTryllRuntimeSettings` (**Project Settings**) |
 | Resolve Localized prompt Text IDs | `UTryllRuntimeSettings::TextProviderClass` (None by default; pick `UTryllStringTableTextProvider` for String Tables) |
 | Play streamed TTS audio | `UTryllSpeakerComponent` |
-| Capture mic → speech-to-text | `UTryllVoiceInputComponent` |
+| Capture mic → speech-to-text | `UTryllVoiceInputComponent`; commit text only on `UtteranceFinal` (it repeats every `SegmentFinal`); `HotwordsStoragePath` for game names the recognizer mishears |
 | Read/write per-agent Variables | `UTryllAgentComponent::GetVariables()` |
 
 Key members — see the reference pages for exact signatures:
@@ -156,7 +158,7 @@ In the editor, the server starts only after the person accepts the Tryll Runtime
 Licence in the Tryll Welcome window first." Commandlets, `-unattended` runs and packaged games are
 not gated.
 
-Full walkthrough: <https://docs.tryllengine.com/v0.10/getting-started/first-inference-unreal.md>
+Full walkthrough: <https://docs.tryllengine.com/v0.11/getting-started/first-inference-unreal.md>
 
 ## Editor windows
 
@@ -175,26 +177,28 @@ Full walkthrough: <https://docs.tryllengine.com/v0.10/getting-started/first-infe
 
 | Question | Page |
 |---|---|
-| What does this term mean? | [glossary](https://docs.tryllengine.com/v0.10/reference/glossary.md) |
-| Which node do I need? | [nodes index](https://docs.tryllengine.com/v0.10/reference/nodes/index.md) |
+| What does this term mean? | [glossary](https://docs.tryllengine.com/v0.11/reference/glossary.md) |
+| Which node do I need? | [nodes index](https://docs.tryllengine.com/v0.11/reference/nodes/index.md) |
 | What params does node X take? | `reference/nodes/<node>.md` |
-| Every field on agent creation | [agent-parameters](https://docs.tryllengine.com/v0.10/reference/agent-parameters.md) |
-| What does this error code mean? | [error-codes](https://docs.tryllengine.com/v0.10/reference/error-codes.md) |
-| Simplest working graph | [build a chat agent](https://docs.tryllengine.com/v0.10/how-to/build-chat-agent-with-graph.md) |
-| Answer from my own data (RAG) | [create a RAG assistant](https://docs.tryllengine.com/v0.10/how-to/create-simple-rag-assistant.md) |
-| Give an NPC a voice | [add voice output](https://docs.tryllengine.com/v0.10/how-to/add-voice-to-an-agent.md) |
-| Let the model call game code | [tool calls](https://docs.tryllengine.com/v0.10/how-to/define-and-handle-tool-calls.md) |
-| Test tools in Chat / Dialog Lab | [test tool calls in the editor](https://docs.tryllengine.com/v0.10/how-to/test-tool-calls-in-editor.md) |
-| Which model for tool calls | [compare tool-call models](https://docs.tryllengine.com/v0.10/how-to/compare-tool-call-models.md) |
-| Shape a tool schema / prompt | [design a tool-call prompt](https://docs.tryllengine.com/v0.10/how-to/design-a-tool-call-prompt.md) |
-| Feed game state into prompts | [drive prompts from game state](https://docs.tryllengine.com/v0.10/how-to/drive-prompts-and-retrieval-from-game-state.md) |
-| Localize a prompt as a Text ID | [localize prompts](https://docs.tryllengine.com/v0.10/how-to/localize-prompts.md) |
-| Force JSON / structured output | [constrain with a grammar](https://docs.tryllengine.com/v0.10/how-to/constrain-output-with-a-grammar.md) |
-| RAM / VRAM cost | [estimate memory footprint](https://docs.tryllengine.com/v0.10/how-to/estimate-memory-footprint.md) |
-| Live server RAM / VRAM | [inspect server memory](https://docs.tryllengine.com/v0.10/how-to/inspect-server-memory.md) |
-| Ship storage files in a build | [ship storage folders](https://docs.tryllengine.com/v0.10/how-to/ship-storage-folders-for-builds.md) |
-| Unreal C++ API details | [Unreal C++ API](https://docs.tryllengine.com/v0.10/reference/client-api/unreal/cpp/index.md) |
-| Blueprint nodes | [Blueprint catalog](https://docs.tryllengine.com/v0.10/reference/client-api/unreal/blueprint-catalog.md) |
+| Every field on agent creation | [agent-parameters](https://docs.tryllengine.com/v0.11/reference/agent-parameters.md) |
+| What does this error code mean? | [error-codes](https://docs.tryllengine.com/v0.11/reference/error-codes.md) |
+| Simplest working graph | [build a chat agent](https://docs.tryllengine.com/v0.11/how-to/build-chat-agent-with-graph.md) |
+| Answer from my own data (RAG) | [create a RAG assistant](https://docs.tryllengine.com/v0.11/how-to/create-simple-rag-assistant.md) |
+| Give an NPC a voice | [add voice output](https://docs.tryllengine.com/v0.11/how-to/add-voice-to-an-agent.md) |
+| Let the player talk (speech-to-text) | [use voice input](https://docs.tryllengine.com/v0.11/how-to/use-voice-input.md) |
+| Recognizer mishears NPC / place / spell names | [hotwords](https://docs.tryllengine.com/v0.11/how-to/use-voice-input-hotwords.md) |
+| Let the model call game code | [tool calls](https://docs.tryllengine.com/v0.11/how-to/define-and-handle-tool-calls.md) |
+| Test tools in Chat / Dialog Lab | [test tool calls in the editor](https://docs.tryllengine.com/v0.11/how-to/test-tool-calls-in-editor.md) |
+| Which model for tool calls | [compare tool-call models](https://docs.tryllengine.com/v0.11/how-to/compare-tool-call-models.md) |
+| Shape a tool schema / prompt | [design a tool-call prompt](https://docs.tryllengine.com/v0.11/how-to/design-a-tool-call-prompt.md) |
+| Feed game state into prompts | [drive prompts from game state](https://docs.tryllengine.com/v0.11/how-to/drive-prompts-and-retrieval-from-game-state.md) |
+| Localize a prompt as a Text ID | [localize prompts](https://docs.tryllengine.com/v0.11/how-to/localize-prompts.md) |
+| Force JSON / structured output | [constrain with a grammar](https://docs.tryllengine.com/v0.11/how-to/constrain-output-with-a-grammar.md) |
+| RAM / VRAM cost | [estimate memory footprint](https://docs.tryllengine.com/v0.11/how-to/estimate-memory-footprint.md) |
+| Live server RAM / VRAM | [inspect server memory](https://docs.tryllengine.com/v0.11/how-to/inspect-server-memory.md) |
+| Ship storage files in a build | [ship storage folders](https://docs.tryllengine.com/v0.11/how-to/ship-storage-folders-for-builds.md) |
+| Unreal C++ API details | [Unreal C++ API](https://docs.tryllengine.com/v0.11/reference/client-api/unreal/cpp/index.md) |
+| Blueprint nodes | [Blueprint catalog](https://docs.tryllengine.com/v0.11/reference/client-api/unreal/blueprint-catalog.md) |
 
 ## Do not
 

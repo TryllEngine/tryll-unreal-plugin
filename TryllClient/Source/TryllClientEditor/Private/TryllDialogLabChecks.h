@@ -76,6 +76,7 @@ struct TRYLLCLIENTEDITOR_API FTryllDialogLabChecks
 	static const TCHAR* KindInvalidRegex;
 	static const TCHAR* KindIntentIs;
 	static const TCHAR* KindIntentNotFound;
+	static const TCHAR* KindIntentUnsure;
 	static const TCHAR* KindIntentUnavailable;
 	static const TCHAR* KindAttributeIs;
 	static const TCHAR* KindAttributeScore;

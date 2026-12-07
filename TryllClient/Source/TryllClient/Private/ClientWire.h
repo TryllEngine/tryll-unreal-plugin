@@ -24,13 +24,13 @@ enum class ETryllWriteFrameResult : uint8
  * Returns false on socket error or if the frame size is invalid.
  */
 // TRYLLCLIENT_API: also called from TryllClientEditor (UTryllEditorSubsystem port probe).
-TRYLLCLIENT_API [[nodiscard]] bool ReadFrame(FSocket* Socket, TArray<uint8>& OutPayload);
+[[nodiscard]] TRYLLCLIENT_API bool ReadFrame(FSocket* Socket, TArray<uint8>& OutPayload);
 
 /**
  * Write one length-prefixed FlatBuffers frame to the socket.
  * TooLarge is a local input error — fail that request and keep the socket.
  * IoError means the socket is gone.
  */
-TRYLLCLIENT_API [[nodiscard]] ETryllWriteFrameResult WriteFrame(FSocket* Socket, const TArray<uint8>& Payload);
+[[nodiscard]] TRYLLCLIENT_API ETryllWriteFrameResult WriteFrame(FSocket* Socket, const TArray<uint8>& Payload);
 
 } // namespace Tryll::Client

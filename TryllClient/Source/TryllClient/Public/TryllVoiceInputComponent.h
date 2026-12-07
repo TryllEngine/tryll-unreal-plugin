@@ -109,15 +109,20 @@ public:
 	int32 VadSpeechPadMs = 250;
 
 	/**
-	 * Plain string storage containing hotword / wake-word phrases (one per line).
-	 * Relative to TryllRuntimeSettings::StorageDataFolder, e.g. "hotwords.txt".
-	 * Leave empty to disable hotword boosting.
+	 * Game words the recognizer should prefer, such as NPC, place and spell names
+	 * it mishears. Plain string storage, one phrase per line, relative to
+	 * TryllRuntimeSettings::StorageDataFolder, e.g. "hotwords.txt".
+	 * Leave empty to disable hotword biasing. See the "Bias Voice Input with
+	 * Hotwords" guide.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice",
 		meta = (TryllStorageKind = "plain"))
 	FTryllStoragePath HotwordsStoragePath;
 
-	/** Logit-bias score applied to hotword tokens during decoding. */
+	/**
+	 * How strongly matched phrases are weighted against one another during beam
+	 * search. Ignored when Hotwords Storage Path is empty.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice",
 		meta = (ClampMin = "0.0"))
 	float HotwordsScore = 1.5f;

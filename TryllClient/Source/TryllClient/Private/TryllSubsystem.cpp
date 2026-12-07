@@ -3,12 +3,14 @@
 // This file is part of Tryll Engine and is licensed under the Tryll Engine License; see LICENSE.md shipped with this plugin. By using this file, you accept that License.
 
 #include "TryllSubsystem.h"
+#include "TryllClientIdentity.h"
 #include "TryllAgent.h"
 #include "TryllMutableKb.h"
 #include "TryllConnection.h"
 #include "TryllClientModule.h"
 #include "TryllRuntimeSettings.h"
 #include "TryllPathUtil.h"
+#include "TryllServerCache.h"
 #include "Generated/TryllNodeParamsFactory.h"
 #include "ClientCodec.h"
 #include "Generated/TryllCalls.gen.h"
@@ -255,12 +257,13 @@ TArray<EServerBuildVariant> UTryllSubsystem::GetAvailableServerVariants()
 	// Require the exe itself, not just the variant directory. The Default (Debug)
 	// junction always exists on disk (it holds a tracked .gitignore), so a
 	// DirectoryExists check would report Debug as available even in a Release-only
-	// build that never produced Debug/tryll_server.exe -- ResolveServerExePath
+	// build that never produced Debug/tryll_server -- ResolveServerExePath
 	// would then prefer Debug and log "server exe not found". FileExists follows
 	// the symlink, so a dangling/exe-less variant correctly counts as absent.
 	for (const EServerBuildVariant Variant : { EServerBuildVariant::Default, EServerBuildVariant::Release })
 	{
-		if (FPaths::FileExists(FPaths::Combine(Root, TryllVariantDirName(Variant), TEXT("tryll_server.exe"))))
+		if (FPaths::FileExists(FPaths::Combine(
+			Root, TryllVariantDirName(Variant), FTryllManagedServerProcess::ServerExeName)))
 		{
 			Available.Add(Variant);
 		}
@@ -279,15 +282,20 @@ FString UTryllSubsystem::ResolveServerExePath(EServerBuildVariant Preferred)
 	const TArray<EServerBuildVariant> Available = GetAvailableServerVariants();
 	if (Available.Num() == 0)
 	{
+#if PLATFORM_MAC
+		// No bundled server (a source-only Mac plugin): use the one the Welcome tab downloaded.
+		return FTryllServerCache::FindInstalledExeForPlugin();
+#else
 		return FString();
+#endif
 	}
 	const EServerBuildVariant Chosen =
 		(Available.Num() == 1 || !Available.Contains(Preferred)) ? Available[0] : Preferred;
-	return FPaths::Combine(Root, TryllVariantDirName(Chosen), TEXT("tryll_server.exe"));
+	return FPaths::Combine(Root, TryllVariantDirName(Chosen), FTryllManagedServerProcess::ServerExeName);
 #else
 	// Packaged: Build.cs stages the server to a flat <Project>/Server/ (see TryllClient.Build.cs).
 	(void)Preferred;
-	return FPaths::Combine(FPaths::ProjectDir(), TEXT("Server"), TEXT("tryll_server.exe"));
+	return FPaths::Combine(FPaths::ProjectDir(), TEXT("Server"), FTryllManagedServerProcess::ServerExeName);
 #endif
 }
 
@@ -867,6 +875,8 @@ void UTryllSubsystem::CreateSession(
 		GameName,
 		Locale,
 		ModelConfig,
+		TryllClientIdentity::Runtime(),
+		TryllClientIdentity::Platform(),
 		[WeakThis](TUniquePtr<::Tryll::CreateSessionResponseT> Resp, const FTryllError& Error)
 		{
 			UTryllSubsystem* Self = WeakThis.Get();

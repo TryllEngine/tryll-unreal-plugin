@@ -20,7 +20,7 @@ namespace
 	}
 
 	/** Returned as a raw pointer so it can feed %s directly, like the other literals here. */
-	const TCHAR* Boolean(bool bValue)
+	const TCHAR* JsonBoolean(bool bValue)
 	{
 		return bValue ? TEXT("true") : TEXT("false");
 	}
@@ -132,10 +132,10 @@ namespace
 				TEXT("\"model_names\":%s,\"maintain_dialogue_history\":%s,\"use_live_tools\":%s,")
 				TEXT("\"model_override\":%s,\"nodes\":[%s],\"overrides\":[%s]}"),
 				Variant.Index, *Quoted(Variant.Label), *Quoted(Variant.AgentName),
-				Boolean(Variant.bAgentIsOverride), *Quoted(Variant.WorkflowAssetName),
+				JsonBoolean(Variant.bAgentIsOverride), *Quoted(Variant.WorkflowAssetName),
 				*Quoted(Variant.GraphStartNode), *Quoted(Variant.DefaultModelName),
-				*ArrayOfStrings(Variant.ModelNames), Boolean(Variant.bMaintainDialogueHistory),
-				Boolean(Variant.bUseLiveTools),
+				*ArrayOfStrings(Variant.ModelNames), JsonBoolean(Variant.bMaintainDialogueHistory),
+				JsonBoolean(Variant.bUseLiveTools),
 				*Quoted(Variant.ModelOverride),
 				*FString::Join(Nodes, TEXT(",")), *FString::Join(Overrides, TEXT(","))));
 		}
@@ -212,7 +212,7 @@ FString FTryllDialogLabExport::ExportToJsonl(const FTryllDialogLabRunResult& Run
 		*FTryllDialogLabStatistics::Compute(Run).ToJson(),
 		*Quoted(Run.Server.ExePath), *Quoted(Run.Server.BuildConfig),
 		*Quoted(Run.Server.Version), *Quoted(Run.Server.RunId),
-		Boolean(Run.Server.bManaged),
+		JsonBoolean(Run.Server.bManaged),
 		*ArrayOfStrings(Run.Issues));
 
 	for (const FTryllLabSampleResult& Sample : Run.Samples)
@@ -231,7 +231,7 @@ FString FTryllDialogLabExport::ExportToJsonl(const FTryllDialogLabRunResult& Run
 				TEXT("\"answer_text\":%s,\"status\":\"%s\",\"failed_checks\":%s,")
 				TEXT("\"check_outcomes\":%s"),
 				*Quoted(Sample.SampleId), Sample.VariantIndex, *Quoted(Sample.VariantLabel),
-				Sample.Repeat, Sample.Seed, Turn.DialogueIndex, Turn.TurnIndex, Boolean(Turn.bSeeded),
+				Sample.Repeat, Sample.Seed, Turn.DialogueIndex, Turn.TurnIndex, JsonBoolean(Turn.bSeeded),
 				*Quoted(Turn.UserText), *Quoted(Turn.AnswerText), StatusName(Turn.Status),
 				*ArrayOfStrings(Labels), *FTryllDialogCheckJson::WriteOutcomes(Turn.CheckOutcomes));
 

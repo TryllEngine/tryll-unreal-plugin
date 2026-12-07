@@ -22,7 +22,7 @@
 #include <string_view>
 namespace {
 static_assert(
-    std::string_view("b5fd85e0d11e") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
+    std::string_view("5dafbcb50908") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
     "Tryll codegen inconsistent: this file was generated against a different fingerprint than "
     "CodegenFingerprint.gen.h. You likely ran a partial codegen subcommand. "
     "Run cmake --build in tryll/ or tryll_codegen.py all.");
@@ -37,7 +37,7 @@ namespace Tryll::Client {
 // would collide — C2995 / C2084).
 
 TArray<uint8>
-BuildCreateSessionRequest(uint64 request_id, const FString& game_name, const FString& locale, const ::Tryll::SessionModelConfigT& model_config)
+BuildCreateSessionRequest(uint64 request_id, const FString& game_name, const FString& locale, const ::Tryll::SessionModelConfigT& model_config, const FString& client_runtime, const FString& client_platform)
 {
 	flatbuffers::FlatBufferBuilder Fbb;
 
@@ -49,9 +49,15 @@ BuildCreateSessionRequest(uint64 request_id, const FString& game_name, const FSt
 	if (!locale.IsEmpty())
 		locale_off = Fbb.CreateString(FStringToUtf8(locale));
 	auto model_config_off = ::Tryll::SessionModelConfig::Pack(Fbb, &model_config);
+	flatbuffers::Offset<flatbuffers::String> client_runtime_off;
+	if (!client_runtime.IsEmpty())
+		client_runtime_off = Fbb.CreateString(FStringToUtf8(client_runtime));
+	flatbuffers::Offset<flatbuffers::String> client_platform_off;
+	if (!client_platform.IsEmpty())
+		client_platform_off = Fbb.CreateString(FStringToUtf8(client_platform));
 
 	// ── Create message body ───────────────────────────────────────────────
-	auto Body = ::Tryll::CreateCreateSessionRequest(Fbb, request_id, game_name_off, locale_off, model_config_off);
+	auto Body = ::Tryll::CreateCreateSessionRequest(Fbb, request_id, game_name_off, locale_off, model_config_off, client_runtime_off, client_platform_off);
 	return WrapMessage(Fbb, Body, ::Tryll::MessageBody_CreateSessionRequest);
 }
 
@@ -724,6 +730,33 @@ BuildSetAgentDeliveryModeRequest(uint64 request_id, uint64 agent_id, const FStri
 	// ── Create message body ───────────────────────────────────────────────
 	auto Body = ::Tryll::CreateSetAgentDeliveryModeRequest(Fbb, request_id, agent_id, mode_off, intensity);
 	return WrapMessage(Fbb, Body, ::Tryll::MessageBody_SetAgentDeliveryModeRequest);
+}
+
+TArray<uint8>
+BuildImportLingotionPackRequest(uint64 request_id, const FString& pack_path)
+{
+	flatbuffers::FlatBufferBuilder Fbb;
+
+	// ── Pre-encode string / vector / sub-table offsets ────────────────────
+	flatbuffers::Offset<flatbuffers::String> pack_path_off;
+	if (!pack_path.IsEmpty())
+		pack_path_off = Fbb.CreateString(FStringToUtf8(pack_path));
+
+	// ── Create message body ───────────────────────────────────────────────
+	auto Body = ::Tryll::CreateImportLingotionPackRequest(Fbb, request_id, pack_path_off);
+	return WrapMessage(Fbb, Body, ::Tryll::MessageBody_ImportLingotionPackRequest);
+}
+
+TArray<uint8>
+BuildGetLingotionStatusRequest(uint64 request_id)
+{
+	flatbuffers::FlatBufferBuilder Fbb;
+
+	// ── Pre-encode string / vector / sub-table offsets ────────────────────
+
+	// ── Create message body ───────────────────────────────────────────────
+	auto Body = ::Tryll::CreateGetLingotionStatusRequest(Fbb, request_id);
+	return WrapMessage(Fbb, Body, ::Tryll::MessageBody_GetLingotionStatusRequest);
 }
 
 

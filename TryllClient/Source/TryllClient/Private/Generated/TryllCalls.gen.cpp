@@ -22,7 +22,7 @@
 #include <string_view>
 namespace {
 static_assert(
-    std::string_view("b5fd85e0d11e") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
+    std::string_view("5dafbcb50908") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
     "Tryll codegen inconsistent: this file was generated against a different fingerprint than "
     "CodegenFingerprint.gen.h. You likely ran a partial codegen subcommand. "
     "Run cmake --build in tryll/ or tryll_codegen.py all.");
@@ -43,11 +43,11 @@ void SetInferenceThrottle(
 
 void CreateSession(
 	FTryllConnection& Conn,
-	const void* Owner, const FString& game_name, const FString& locale, const ::Tryll::SessionModelConfigT& model_config, TUniqueFunction<void(TUniquePtr<::Tryll::CreateSessionResponseT>, const FTryllError&)> Done,
+	const void* Owner, const FString& game_name, const FString& locale, const ::Tryll::SessionModelConfigT& model_config, const FString& client_runtime, const FString& client_platform, TUniqueFunction<void(TUniquePtr<::Tryll::CreateSessionResponseT>, const FTryllError&)> Done,
 	FTryllCallNote Note)
 {
 	const uint64 RequestId = Conn.AllocateRequestId();
-	TArray<uint8> Frame = BuildCreateSessionRequest(RequestId, game_name, locale, model_config);
+	TArray<uint8> Frame = BuildCreateSessionRequest(RequestId, game_name, locale, model_config, client_runtime, client_platform);
 	CallUnary<::Tryll::CreateSessionResponse, ::Tryll::CreateSessionResponseT>(
 		Conn,
 		Owner,
@@ -822,5 +822,43 @@ void SetAgentDeliveryMode(
 	const uint64 RequestId = Conn.AllocateRequestId();
 	TArray<uint8> Frame = BuildSetAgentDeliveryModeRequest(RequestId, agent_id, mode, intensity);
 	CallAck(Conn, Owner, RequestId, MoveTemp(Frame), ::Tryll::MessageBody_SetAgentDeliveryModeRequest, MoveTemp(Done), MoveTemp(Note));
+}
+
+
+void ImportLingotionPack(
+	FTryllConnection& Conn,
+	const void* Owner, const FString& pack_path, TUniqueFunction<void(TUniquePtr<::Tryll::ImportLingotionPackResponseT>, const FTryllError&)> Done,
+	FTryllCallNote Note)
+{
+	const uint64 RequestId = Conn.AllocateRequestId();
+	TArray<uint8> Frame = BuildImportLingotionPackRequest(RequestId, pack_path);
+	CallUnary<::Tryll::ImportLingotionPackResponse, ::Tryll::ImportLingotionPackResponseT>(
+		Conn,
+		Owner,
+		RequestId,
+		MoveTemp(Frame),
+		::Tryll::MessageBody_ImportLingotionPackRequest,
+		::Tryll::MessageBody_ImportLingotionPackResponse,
+		MoveTemp(Done),
+		MoveTemp(Note));
+}
+
+
+void GetLingotionStatus(
+	FTryllConnection& Conn,
+	const void* Owner, TUniqueFunction<void(TUniquePtr<::Tryll::GetLingotionStatusResponseT>, const FTryllError&)> Done,
+	FTryllCallNote Note)
+{
+	const uint64 RequestId = Conn.AllocateRequestId();
+	TArray<uint8> Frame = BuildGetLingotionStatusRequest(RequestId);
+	CallUnary<::Tryll::GetLingotionStatusResponse, ::Tryll::GetLingotionStatusResponseT>(
+		Conn,
+		Owner,
+		RequestId,
+		MoveTemp(Frame),
+		::Tryll::MessageBody_GetLingotionStatusRequest,
+		::Tryll::MessageBody_GetLingotionStatusResponse,
+		MoveTemp(Done),
+		MoveTemp(Note));
 }
 } // namespace Tryll::Client::Calls

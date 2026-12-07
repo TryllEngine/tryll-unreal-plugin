@@ -38,7 +38,9 @@ public class TryllClient : ModuleRules
 		{
 			"AudioCaptureCore",
 			// Text Table picker lists string-table assets that are not loaded yet.
-			"AssetRegistry"
+			"AssetRegistry",
+			// TryllServerCache reads the plugin's server pin (Resources/TryllServerPin.json).
+			"Json"
 		});
 
 		// Editor targets: UnrealEd for GEditor when routing PIE through the bridge.
@@ -88,10 +90,22 @@ public class TryllClient : ModuleRules
 		// Generated protocol codec (ClientCodec.gen.h / .cpp) emitted by tryll_codegen.py.
 		PrivateIncludePaths.Add(Path.Combine(ModuleDirectory, "Private", "Generated"));
 
-		if (Target.Platform == UnrealTargetPlatform.Win64 && Target.Type != TargetType.Editor)
+		if ((Target.Platform == UnrealTargetPlatform.Win64 || Target.Platform == UnrealTargetPlatform.Mac)
+			&& Target.Type != TargetType.Editor)
 		{
 			StageBundledServer(Target);
 		}
+	}
+
+	// Server executables carry .exe only on Windows.
+	private static string ExeSuffix(ReadOnlyTargetRules Target)
+	{
+		return Target.Platform == UnrealTargetPlatform.Win64 ? ".exe" : "";
+	}
+
+	private static string ServerExeName(ReadOnlyTargetRules Target)
+	{
+		return "tryll_server" + ExeSuffix(Target);
 	}
 
 	// Relative (to the project's storage root) path of the models directory.
@@ -130,8 +144,10 @@ public class TryllClient : ModuleRules
 	/// and stages the project's TryllStorage folder (NonUFS) with Production models only.
 	///
 	/// Variant selection mirrors <c>UTryllSubsystem::ResolveServerExePath</c> (editor): a variant
-	/// counts as available only when <c>tryll_server.exe</c> exists; a single available variant
-	/// is always used; when both are present the project's <c>ServerBuildVariant</c> setting wins.
+	/// counts as available only when <c>tryll_server.exe</c> (Mac: <c>tryll_server</c>) exists; a
+	/// single available variant is always used; when both are present the project's
+	/// <c>ServerBuildVariant</c> setting wins. Mac stages every file of the payload (dylibs and
+	/// ggml .so modules included) and never filters CUDA.
 	///
 	/// Models marked Production in the project's TryllModelManifest are staged into
 	/// <c>TryllStorage/models/</c> with a filtered <c>downloads.json</c>, so the
@@ -142,8 +158,24 @@ public class TryllClient : ModuleRules
 	{
 		TryllProjectSettings Settings = LoadProjectSettings(Target);
 		string ServerRoot = Path.Combine(PluginDirectory, "Binaries", "ThirdParty", "TryllServer");
-		string ServerSource = ResolveServerVariantDir(ServerRoot, Settings.ServerBuildVariant);
-		bool IncludeCuda = Settings.LlamaCppBackend == "Auto";
+		string ServerSource = ResolveServerVariantDir(ServerRoot, Settings.ServerBuildVariant, ServerExeName(Target));
+		bool bWindows = Target.Platform == UnrealTargetPlatform.Win64;
+		if (string.IsNullOrEmpty(ServerSource) && Target.Platform == UnrealTargetPlatform.Mac)
+		{
+			// A source-only Mac plugin has no bundled server: use the one the editor downloaded.
+			ServerSource = ResolveDownloadedMacServer(ServerExeName(Target));
+		}
+		if (Target.Platform == UnrealTargetPlatform.Mac
+			&& Target.Architectures.Architectures.Contains(UnrealArch.X64))
+		{
+			Logger.LogWarning("{Message}",
+				"Tryll: the bundled server is arm64 only, but this Mac target builds for '" +
+				Target.Architectures + "'. On an Intel Mac the game starts and the Tryll server " +
+				"does not. Set Project Settings > Platforms > Mac > Target Architecture to Apple " +
+				"Silicon, or pass -architecture=arm64.");
+		}
+		// CUDA exists only on Windows; the Mac payload has no CUDA files to keep or drop.
+		bool IncludeCuda = bWindows && Settings.LlamaCppBackend == "Auto";
 		if (!string.IsNullOrEmpty(ServerSource) && IncludeCuda
 			&& !File.Exists(Path.Combine(ServerSource, "ggml-cuda.dll")))
 		{
@@ -155,7 +187,7 @@ public class TryllClient : ModuleRules
 		if (string.IsNullOrEmpty(ServerSource))
 		{
 			string Msg =
-				"Tryll: no bundled server variant with tryll_server.exe found under " +
+				"Tryll: no bundled server variant with " + ServerExeName(Target) + " found under " +
 				"'Binaries/ThirdParty/TryllServer/{Default,Release}/'. The packaged build will " +
 				"have no server to launch. Copy the server build there, or set AutoLaunchServer = " +
 				"false and manage the server yourself.";
@@ -165,7 +197,7 @@ public class TryllClient : ModuleRules
 			return;
 		}
 
-		if (!TryResolveClientProd(ServerSource, out string ProdExe, out string ProdManifest, out string ProdError))
+		if (!TryResolveClientProd(ServerSource, ExeSuffix(Target), out string ProdExe, out string ProdManifest, out string ProdError))
 		{
 			if (Settings.bAutoLaunchServer)
 				throw new BuildException(ProdError);
@@ -193,7 +225,7 @@ public class TryllClient : ModuleRules
 			string Name = Path.GetFileName(File_);
 			if (Name == ".gitignore" || Name == "README.md")
 				continue;
-			if (IsFlavorExecutableOrManifest(Name))
+			if (IsFlavorExecutableOrManifest(Name, ExeSuffix(Target)))
 				continue;
 			if (!IncludeCuda && (LlamaCudaDlls.Contains(Name) || OrtCudaExtraDlls.Contains(Name)))
 				continue;
@@ -211,16 +243,200 @@ public class TryllClient : ModuleRules
 				StagedFileType.NonUFS);
 		}
 
-		RuntimeDependencies.Add("$(ProjectDir)/Server/tryll_server.exe", ProdExe, StagedFileType.NonUFS);
+		// NonUFS keeps the server a loose file. On Mac it should land under
+		// <Game>.app/Contents/UE/<Project>/Server/, where FPaths::ProjectDir() points.
+		RuntimeDependencies.Add("$(ProjectDir)/Server/" + ServerExeName(Target), ProdExe, StagedFileType.NonUFS);
 		RuntimeDependencies.Add(
 			"$(ProjectDir)/Server/tryll_server.build.json", ProdManifest, StagedFileType.NonUFS);
 
 		StageUserModelsCatalog(Target);
 
 		string StorageRoot = ResolveStorageRootAbsolute(Target, Settings.StorageDataFolder);
+		// Lingotion voices are staged out of the Lingotion folder, not the models folder.
+		List<string> LingotionVoices = TakeLingotionVoices(Settings.ProductionModelNames);
+		string LingotionRel = NormalizeLingotionFolder(Settings.LingotionFolder);
 		BakeDerivedFiles(Target, Settings, ServerSource, StorageRoot);
-		StageStorageDirectory(Target, ServerSource, StorageRoot);
+		StageStorageDirectory(Target, ServerSource, StorageRoot, LingotionRel);
 		StageManifestModels(Target, ServerSource, StorageRoot, Settings.ProductionModelNames);
+		StageLingotionVoices(Target, Settings, ServerSource, StorageRoot, LingotionVoices);
+	}
+
+	// ── Lingotion voices ─────────────────────────────────────────────────────
+
+	/// The server names Lingotion voices "Lingotion: <voice> (<size>)".
+	private static bool IsLingotionVoiceName(string Name)
+	{
+		return Name != null && Name.StartsWith("Lingotion: ", StringComparison.Ordinal);
+	}
+
+	/// Removes the Lingotion voices from the Production set and returns them, sorted.
+	private static List<string> TakeLingotionVoices(HashSet<string> Production)
+	{
+		var Voices = new List<string>();
+		foreach (string Name in Production)
+			if (IsLingotionVoiceName(Name))
+				Voices.Add(Name);
+		foreach (string Name in Voices)
+			Production.Remove(Name);
+		Voices.Sort(StringComparer.Ordinal);
+		return Voices;
+	}
+
+	/// <summary>
+	/// Mirrors <c>UTryllRuntimeSettings::NormalizeLingotionFolder</c>: the folder as a
+	/// storage-relative path with forward slashes, "" when unset, null when invalid
+	/// (rooted, '.', '..', or under models/).
+	/// </summary>
+	private static string NormalizeLingotionFolder(string Value)
+	{
+		string Trimmed = (Value ?? "").Trim().Replace('\\', '/').Trim('/');
+		if (Trimmed.Length == 0)
+			return "";
+		if (Trimmed.Contains(":") || Path.IsPathRooted(Trimmed))
+			return null;
+		string[] Parts = Trimmed.Split('/');
+		foreach (string Part in Parts)
+			if (Part.Length == 0 || Part == "." || Part == "..")
+				return null;
+		if (Parts[0].Equals(ModelsDirName, StringComparison.OrdinalIgnoreCase))
+			return null;
+		return Trimmed;
+	}
+
+	/// <summary>
+	/// Ships only the Lingotion voices registered as Production. Lingotion's library owns
+	/// the folder layout and voices of one language share files, so the build copies the
+	/// project's Lingotion folder into Intermediate/ and runs
+	/// <c>tryll_server --lingotion-prune</c> on the copy: it deletes every other voice and
+	/// keeps the files the Production voices need. A <c>--check</c> run on the project
+	/// folder first fails the build when a Production voice is not installed.
+	/// </summary>
+	private void StageLingotionVoices(
+		ReadOnlyTargetRules Target, TryllProjectSettings Settings, string ServerSource,
+		string StorageRoot, List<string> Voices)
+	{
+		if (Voices.Count == 0 || Target.ProjectFile == null)
+			return;
+		bool GeneratingProjectFiles = Array.Exists(Environment.GetCommandLineArgs(), Arg =>
+			Arg.Equals("-ProjectFiles", StringComparison.OrdinalIgnoreCase)
+			|| Arg.Equals("-GenerateProjectFiles", StringComparison.OrdinalIgnoreCase));
+		// macOS: a normal build also creates the target's rules while it writes a stub Xcode
+		// project, with no -ProjectFiles on the command line; the flag below is set then.
+		if (GeneratingProjectFiles
+			|| (Target.Platform == UnrealTargetPlatform.Mac && Target.bGenerateProjectFiles))
+			return;
+
+		string List_ = "\n  - " + string.Join("\n  - ", Voices);
+		if (Target.Platform != UnrealTargetPlatform.Win64)
+		{
+			throw new BuildException(
+				"Tryll: Lingotion voices are Windows only, but these are registered as Production:" +
+				List_ + "\nSet them to Experimental or Not registered for this platform.");
+		}
+		if (!Settings.bEnableLingotion)
+		{
+			throw new BuildException(
+				"Tryll: these Lingotion voices are registered as Production, but Lingotion is turned " +
+				"off in Project Settings → Plugins → Tryll Client:" + List_ +
+				"\nTurn Lingotion on, or set the voices to Experimental in the Tryll Model Manager.");
+		}
+		string Rel = NormalizeLingotionFolder(Settings.LingotionFolder);
+		if (string.IsNullOrEmpty(Rel))
+		{
+			throw new BuildException(
+				"Tryll: the Lingotion folder setting is not a folder inside the storage root. Fix it in " +
+				"Project Settings → Plugins → Tryll Client → Lingotion.");
+		}
+		string Source = Path.Combine(StorageRoot, Rel.Replace('/', Path.DirectorySeparatorChar));
+		if (!Directory.Exists(Source))
+		{
+			throw new BuildException(
+				"Tryll: the Lingotion folder '" + Source + "' does not exist, but these voices are " +
+				"registered as Production:" + List_ +
+				"\nImport them again in the Tryll Model Manager, or set them to Not registered.");
+		}
+
+		string Exe = Path.Combine(ServerSource, ServerExeName(Target));
+		RunLingotionPrune(Exe, Source, Voices, /*CheckOnly=*/true);
+
+		string Staging = Path.Combine(PluginDirectory, "Intermediate", "TryllLingotion");
+		if (Directory.Exists(Staging))
+			Directory.Delete(Staging, true);
+		string SourceFull = Path.GetFullPath(Source).TrimEnd(
+			Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+		foreach (string File_ in Directory.EnumerateFiles(Source, "*", SearchOption.AllDirectories))
+		{
+			if (File_.EndsWith(".part", StringComparison.OrdinalIgnoreCase)
+				|| File_.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+				continue;
+			string Target_ = Path.Combine(Staging, Path.GetFullPath(File_).Substring(SourceFull.Length));
+			Directory.CreateDirectory(Path.GetDirectoryName(Target_));
+			File.Copy(File_, Target_, true);
+		}
+		RunLingotionPrune(Exe, Staging, Voices, /*CheckOnly=*/false);
+
+		string StagingFull = Path.GetFullPath(Staging).TrimEnd(
+			Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+		int Count = 0;
+		foreach (string File_ in Directory.EnumerateFiles(Staging, "*", SearchOption.AllDirectories))
+		{
+			string RelFile = Path.GetFullPath(File_).Substring(StagingFull.Length).Replace('\\', '/');
+			StageNonUfs(Target, Rel + "/" + RelFile, File_);
+			++Count;
+		}
+		Logger.LogInformation("Tryll: staged {Voices} Production Lingotion voice(s) ({Files} files): {Names}",
+			Voices.Count, Count, string.Join(", ", Voices));
+	}
+
+	private void RunLingotionPrune(string Exe, string Folder, List<string> Voices, bool CheckOnly)
+	{
+		if (!File.Exists(Exe))
+			throw new BuildException("Tryll: cannot stage Lingotion voices: no server at '" + Exe + "'.");
+
+		string KeepFile = Path.Combine(Path.GetTempPath(), "tryll-lingotion-keep-" + Guid.NewGuid().ToString("N") + ".txt");
+		File.WriteAllText(KeepFile, string.Join("\n", Voices) + "\n", new UTF8Encoding(false));
+		var Output = new StringBuilder();
+		int ExitCode;
+		try
+		{
+			var Psi = new System.Diagnostics.ProcessStartInfo
+			{
+				FileName               = Exe,
+				Arguments              = "--lingotion-prune \"" + Folder + "\" --lingotion-keep-file \"" + KeepFile + "\""
+				                         + (CheckOnly ? " --check" : ""),
+				WorkingDirectory       = Path.GetDirectoryName(Exe),
+				UseShellExecute        = false,
+				CreateNoWindow         = true,
+				RedirectStandardOutput = true,
+				RedirectStandardError  = true,
+			};
+			using (var Proc = new System.Diagnostics.Process { StartInfo = Psi })
+			{
+				Proc.OutputDataReceived += (Sender, E) => { if (E.Data != null) lock (Output) Output.AppendLine(E.Data); };
+				Proc.ErrorDataReceived  += (Sender, E) => { if (E.Data != null) lock (Output) Output.AppendLine(E.Data); };
+				Proc.Start();
+				Proc.BeginOutputReadLine();
+				Proc.BeginErrorReadLine();
+				Proc.WaitForExit();
+				ExitCode = Proc.ExitCode;
+			}
+		}
+		finally
+		{
+			try { File.Delete(KeepFile); } catch (IOException) { }
+		}
+		if (ExitCode == 2)
+		{
+			throw new BuildException(
+				"Tryll: a Lingotion voice registered as Production is not in the Lingotion folder '" + Folder +
+				"'. Import it again in the Tryll Model Manager, or set it to Not registered.\n" + Output);
+		}
+		if (ExitCode != 0)
+		{
+			throw new BuildException(
+				"Tryll: " + (CheckOnly ? "checking" : "staging") + " Lingotion voices failed (exit code " +
+				ExitCode + ").\n" + Output);
+		}
 	}
 
 	/// <summary>
@@ -335,23 +551,23 @@ public class TryllClient : ModuleRules
 		return Full;
 	}
 
-	private static bool IsFlavorExecutableOrManifest(string Name)
+	private static bool IsFlavorExecutableOrManifest(string Name, string Suffix)
 	{
-		return Name.Equals("tryll_server.exe", StringComparison.OrdinalIgnoreCase)
-			|| Name.Equals("tryll_server_client_prod.exe", StringComparison.OrdinalIgnoreCase)
+		return Name.Equals("tryll_server" + Suffix, StringComparison.OrdinalIgnoreCase)
+			|| Name.Equals("tryll_server_client_prod" + Suffix, StringComparison.OrdinalIgnoreCase)
 			|| Name.Equals("tryll-build.json", StringComparison.OrdinalIgnoreCase)
 			|| Name.Equals("tryll_server.build.json", StringComparison.OrdinalIgnoreCase)
 			|| Name.Equals("tryll_server_client_prod.build.json", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private static bool TryResolveClientProd(
-		string Source, out string Exe, out string Manifest, out string Error)
+		string Source, string Suffix, out string Exe, out string Manifest, out string Error)
 	{
 		Exe = null;
 		Manifest = null;
-		string RenamedExe = Path.Combine(Source, "tryll_server_client_prod.exe");
+		string RenamedExe = Path.Combine(Source, "tryll_server_client_prod" + Suffix);
 		string RenamedManifest = Path.Combine(Source, "tryll_server_client_prod.build.json");
-		string DirectExe = Path.Combine(Source, "tryll_server.exe");
+		string DirectExe = Path.Combine(Source, "tryll_server" + Suffix);
 		string DirectManifest = Path.Combine(Source, "tryll-build.json");
 		if (File.Exists(RenamedExe))
 		{
@@ -367,8 +583,8 @@ public class TryllClient : ModuleRules
 		if (!File.Exists(Exe) || !File.Exists(Manifest))
 		{
 			Error = "Tryll: player builds require a ClientProd server "
-				+ "(tryll_server_client_prod.exe plus tryll_server_client_prod.build.json, "
-				+ "or tryll_server.exe whose tryll-build.json says ClientProd).";
+				+ "(tryll_server_client_prod" + Suffix + " plus tryll_server_client_prod.build.json, "
+				+ "or tryll_server" + Suffix + " whose tryll-build.json says ClientProd).";
 			return false;
 		}
 
@@ -578,9 +794,11 @@ public class TryllClient : ModuleRules
 	/// <summary>
 	/// Stages non-model files from the project's storage root as NonUFS under
 	/// <c>$(ProjectDir)/TryllStorage/</c>. Models are handled separately by
-	/// <see cref="StageManifestModels"/> so only Production weights ship.
+	/// <see cref="StageManifestModels"/> so only Production weights ship, and the
+	/// Lingotion folder by <see cref="StageLingotionVoices"/>.
 	/// </summary>
-	private void StageStorageDirectory(ReadOnlyTargetRules Target, string ServerSource, string StorageRoot)
+	private void StageStorageDirectory(
+		ReadOnlyTargetRules Target, string ServerSource, string StorageRoot, string LingotionRel)
 	{
 		if (string.IsNullOrEmpty(StorageRoot) || !Directory.Exists(StorageRoot))
 			return;
@@ -590,6 +808,9 @@ public class TryllClient : ModuleRules
 			+ Path.DirectorySeparatorChar;
 		string ModelsPrefix = ModelsDirName + Path.DirectorySeparatorChar;
 		HashSet<string> LocalPathPrefixes = LocalPathPrefixesInsideStorage(Target, ServerSource, StorageRoot);
+		// The Lingotion folder ships only its Production voices (StageLingotionVoices).
+		if (!string.IsNullOrEmpty(LingotionRel))
+			LocalPathPrefixes.Add(LingotionRel + "/");
 
 		foreach (string File_ in Directory.EnumerateFiles(StorageRoot, "*", SearchOption.AllDirectories))
 		{
@@ -692,8 +913,9 @@ public class TryllClient : ModuleRules
 
 	/// <summary>
 	/// Runs <c>tryll_server --bake</c> (the editor's Client Dev server) on the project storage,
-	/// so every knowledge base's <c>.usearch</c>, <c>.bm25</c> and <c>.bake.json</c>, and every
-	/// speech model's <c>bpe.vocab</c>, exist before staging enumerates the files. A packaged
+	/// so every knowledge base's <c>.usearch</c>, <c>.bm25</c>, <c>.bake.json</c> and label heads
+	/// (<c>.head</c>), and every speech model's <c>bpe.vocab</c>, exist before staging enumerates
+	/// the files. A packaged
 	/// game (Client Prod) only loads them, so a failed bake fails the build. Skipped while
 	/// generating project files.
 	/// </summary>
@@ -704,8 +926,20 @@ public class TryllClient : ModuleRules
 		bool GeneratingProjectFiles = Array.Exists(Environment.GetCommandLineArgs(), Arg =>
 			Arg.Equals("-ProjectFiles", StringComparison.OrdinalIgnoreCase)
 			|| Arg.Equals("-GenerateProjectFiles", StringComparison.OrdinalIgnoreCase));
-		if (GeneratingProjectFiles || Target.ProjectFile == null)
+		// macOS: see StageLingotionVoices; without this the bake would run again for each stub
+		// Xcode project a package step generates.
+		if (GeneratingProjectFiles || Target.ProjectFile == null
+			|| (Target.Platform == UnrealTargetPlatform.Mac && Target.bGenerateProjectFiles))
 			return;
+
+		// The bake runs the payload's server on this machine, so it must be the host's OS.
+		if (BuildHostPlatform.Current.Platform != Target.Platform)
+		{
+			throw new BuildException(
+				"Tryll: cannot bake knowledge base indexes for a " + Target.Platform + " build on a " +
+				BuildHostPlatform.Current.Platform + " host. The bake runs the bundled " + Target.Platform +
+				" server, so build this target on a " + Target.Platform + " machine.");
+		}
 
 		string ProjectDir = Target.ProjectFile.Directory.FullName;
 		ConfigHierarchy Config = ConfigCache.ReadHierarchy(
@@ -721,7 +955,9 @@ public class TryllClient : ModuleRules
 			ProjectId = Guid.NewGuid().ToString("N");
 
 		var Args = new StringBuilder("--bake --port 0 --mode client-dev");
-		Args.Append(" --llama-backend ").Append(Settings.LlamaCppBackend == "Auto" ? "auto" : "vulkan");
+		// Mac: auto means Metal; the Mac server has no Vulkan.
+		bool bAutoBackend = Target.Platform != UnrealTargetPlatform.Win64 || Settings.LlamaCppBackend == "Auto";
+		Args.Append(" --llama-backend ").Append(bAutoBackend ? "auto" : "vulkan");
 		Args.Append(" --project-name \"").Append(ProjectName.Trim()).Append('"');
 		Args.Append(" --project-dir \"").Append(ProjectDir).Append('"');
 		Args.Append(" --project-id ").Append(ProjectId.ToLowerInvariant());
@@ -733,7 +969,8 @@ public class TryllClient : ModuleRules
 		if (Directory.Exists(UserModelsDir))
 			Args.Append(" --user-models-dir \"").Append(UserModelsDir).Append('"');
 
-		string Exe = Path.Combine(ServerSource, "tryll_server.exe");
+		string Exe = Path.Combine(ServerSource, ServerExeName(Target));
+		EnsureExecutable(Exe);
 		var Output = new StringBuilder();
 		var Psi = new System.Diagnostics.ProcessStartInfo
 		{
@@ -763,6 +1000,17 @@ public class TryllClient : ModuleRules
 				ExitCode + "). A packaged game cannot build them, so the build stops.\n" + Output);
 		}
 		Logger.LogInformation("Tryll: baked derived files for the build:\n{Output}", Output.ToString());
+	}
+
+	/// A zip or copy can drop the exec bit on macOS/Linux; restore it before running.
+	private static void EnsureExecutable(string Exe)
+	{
+		if (OperatingSystem.IsWindows() || !File.Exists(Exe))
+			return;
+		UnixFileMode Mode = File.GetUnixFileMode(Exe);
+		const UnixFileMode Exec = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+		if ((Mode & UnixFileMode.UserExecute) == 0)
+			File.SetUnixFileMode(Exe, Mode | Exec);
 	}
 
 	/// A file that already lives at the staged path cannot be both the source and
@@ -819,6 +1067,8 @@ public class TryllClient : ModuleRules
 		public string LlamaCppBackend;    // "Vulkan" | "Auto"
 		public string StorageDataFolder;  // project-relative, default TryllStorage
 		public HashSet<string> ProductionModelNames;
+		public bool bEnableLingotion;
+		public string LingotionFolder;    // storage-relative, default "lingotion"
 	}
 
 	/// <summary>
@@ -834,6 +1084,8 @@ public class TryllClient : ModuleRules
 			LlamaCppBackend = "Vulkan",
 			StorageDataFolder = "TryllStorage",
 			ProductionModelNames = new HashSet<string>(),
+			bEnableLingotion = false,
+			LingotionFolder = "lingotion",
 		};
 		if (Target.ProjectFile == null)
 			return Settings;
@@ -872,6 +1124,13 @@ public class TryllClient : ModuleRules
 			Settings.StorageDataFolder = Storage.Trim();
 		}
 
+		bool EnableLingotion;
+		if (Config.GetBool("/Script/TryllClient.TryllRuntimeSettings", "bEnableLingotion", out EnableLingotion))
+			Settings.bEnableLingotion = EnableLingotion;
+		string LingotionFolder;
+		if (Config.GetString("/Script/TryllClient.TryllRuntimeSettings", "LingotionFolder", out LingotionFolder))
+			Settings.LingotionFolder = LingotionFolder ?? "";
+
 		IReadOnlyList<string> Entries;
 		if (Config.TryGetValues("/Script/TryllClient.TryllModelManifest", "Entries", out Entries))
 		{
@@ -897,7 +1156,7 @@ public class TryllClient : ModuleRules
 	/// honor Preferred only when both variants exist, otherwise use the single available one.
 	/// Returns null when nothing is available.
 	/// </summary>
-	private static string ResolveServerVariantDir(string ServerRoot, string Preferred)
+	private static string ResolveServerVariantDir(string ServerRoot, string Preferred, string ExeName)
 	{
 		if (string.IsNullOrEmpty(ServerRoot) || !Directory.Exists(ServerRoot))
 			return null;
@@ -906,7 +1165,7 @@ public class TryllClient : ModuleRules
 		foreach (string Variant in new[] { "Default", "Release" })
 		{
 			string Dir = Path.Combine(ServerRoot, Variant);
-			string Exe = Path.Combine(Dir, "tryll_server.exe");
+			string Exe = Path.Combine(Dir, ExeName);
 			if (File.Exists(Exe))
 				Available.Add(Variant);
 		}
@@ -915,6 +1174,51 @@ public class TryllClient : ModuleRules
 		if (Available.Count == 1 || !Available.Contains(Preferred))
 			return Path.Combine(ServerRoot, Available[0]);
 		return Path.Combine(ServerRoot, Preferred);
+	}
+
+	/// <summary>
+	/// The per-user server the Mac editor downloaded (FTryllServerCache):
+	/// <c>~/Library/Application Support/Tryll/server/&lt;version&gt;/{full,lite}</c>, version from
+	/// <c>Resources/TryllServerPin.json</c>, else the plugin's VersionName. Null when absent.
+	/// </summary>
+	private string ResolveDownloadedMacServer(string ExeName)
+	{
+		string CacheRoot = Environment.GetEnvironmentVariable("TRYLL_SERVER_CACHE");
+		if (string.IsNullOrEmpty(CacheRoot))
+		{
+			string Home = Environment.GetEnvironmentVariable("HOME");
+			if (string.IsNullOrEmpty(Home))
+				return null;
+			CacheRoot = Path.Combine(Home, "Library", "Application Support", "Tryll", "server");
+		}
+
+		string Version = null;
+		foreach (string Candidate in new[]
+			{
+				Path.Combine(PluginDirectory, "Resources", "TryllServerPin.json"),
+				Path.Combine(PluginDirectory, "TryllClient.uplugin"),
+			})
+		{
+			if (!File.Exists(Candidate))
+				continue;
+			string Key = Candidate.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? "version" : "VersionName";
+			Match M = Regex.Match(File.ReadAllText(Candidate), "\"" + Key + "\"\\s*:\\s*\"([0-9A-Za-z.+_-]+)\"");
+			if (M.Success)
+			{
+				Version = M.Groups[1].Value;
+				break;
+			}
+		}
+		if (string.IsNullOrEmpty(Version) || Version == "." || Version == "..")
+			return null;
+
+		foreach (string Variant in new[] { "full", "lite" })
+		{
+			string Dir = Path.Combine(CacheRoot, Version, Variant);
+			if (File.Exists(Path.Combine(Dir, ExeName)))
+				return Dir;
+		}
+		return null;
 	}
 
 	/// <summary>HuggingFace repo slug → download folder name (convention: '/' → '--').</summary>
@@ -1115,12 +1419,42 @@ public class TryllClient : ModuleRules
 	private const uint OPEN_EXISTING              = 3;
 	private const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
 
+	/// Final path with every symlink resolved, segment by segment. ResolveLinkTarget
+	/// on the full path only follows a link at the last segment.
+	private static string ResolvePosixLinks(string Full)
+	{
+		try
+		{
+			string Root = Path.GetPathRoot(Full);
+			if (string.IsNullOrEmpty(Root))
+				return Full;
+			string Current = Root;
+			foreach (string Part in Full.Substring(Root.Length).Split(
+				new[] { Path.DirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries))
+			{
+				Current = Path.Combine(Current, Part);
+				var Info = new DirectoryInfo(Current);
+				if (Info.LinkTarget != null)
+				{
+					FileSystemInfo Resolved = Info.ResolveLinkTarget(true);
+					if (Resolved != null)
+						Current = Path.GetFullPath(Resolved.FullName);
+				}
+			}
+			return Current;
+		}
+		catch
+		{
+			return Full;
+		}
+	}
+
 	private static string ResolveLinks(string InputPath)
 	{
 		string Full = Path.GetFullPath(InputPath);
 		if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
 		{
-			return Full;
+			return ResolvePosixLinks(Full);
 		}
 		try
 		{

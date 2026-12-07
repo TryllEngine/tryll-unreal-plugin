@@ -22,7 +22,7 @@
 
 namespace {
 static_assert(
-    std::string_view("b5fd85e0d11e") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
+    std::string_view("5dafbcb50908") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
     "Tryll codegen inconsistent: this file was generated against a different fingerprint than "
     "CodegenFingerprint.gen.h. You likely ran a partial codegen subcommand. "
     "Run cmake --build in tryll/ or tryll_codegen.py all.");
@@ -76,7 +76,7 @@ public:
 
 
     virtual ETryllNodeType GetNodeType() const override { return ETryllNodeType::CannedResponse; }
-    virtual FString GetDocsUrl() const override { return TEXT("https://docs.tryllengine.com/v0.10/reference/nodes/canned-response.html"); }
+    virtual FString GetDocsUrl() const override { return TEXT("https://docs.tryllengine.com/v0.11/reference/nodes/canned-response.html"); }
     virtual flatbuffers::Offset<void> Pack(flatbuffers::FlatBufferBuilder& Fbb,
                                            Tryll::NodeParams::NodeParams& OutType) const override;
 

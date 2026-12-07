@@ -9,7 +9,6 @@
 #include "TryllGraphDescription.h"
 #include "TryllVariableDecl.h"
 #if WITH_EDITOR
-#include "Misc/DataValidation.h"
 #include "UObject/ObjectSaveContext.h"
 #endif
 #include "TryllWorkflowAsset.generated.h"
@@ -22,15 +21,16 @@ class UStringTable;
  *
  * Usage:
  *   1. In the Content Browser: right-click → Tryll → Workflow Asset.
- *   2. Edit nodes and routes in the Details panel.
+ *   2. Double-click it to open the workflow graph editor: add nodes from the canvas
+ *      context menu, wire exits by dragging pins, wire Entry to the start node, and
+ *      select Entry to set the default model. Save the asset.
  *   3. Assign this asset to a UTryllAgentComponent's WorkflowAsset property.
  *
  * Programmatic alternative: populate FTryllGraphDescription directly in C++ using
  * FTryllGraphBuilder and pass it to UTryllSubsystem::RequestCreateAgent.
  *
- * Editor / cook: IsDataValid + PreSave(IsCooking) fail when the graph references a
- * model that is not marked Production in the Tryll Model Manifest (so packaging
- * cannot silently omit it).
+ * Cook: PreSave(IsCooking) fails when the graph references a model that is not
+ * marked Production in the Tryll Model Manifest (so packaging cannot silently omit it).
  */
 UCLASS(BlueprintType)
 class TRYLLCLIENT_API UTryllWorkflowAsset : public UPrimaryDataAsset

@@ -114,7 +114,8 @@ FString FTryllDialogCheckJson::Write(const FTryllLabCheckSpec& Check)
 		Kv(Out, TEXT("node"), Check.Node);
 		Kv(Out, TEXT("intent"), Check.Intent);
 	}
-	else if (Type == FTryllLabCheckSpec::TypeIntentNotFound)
+	else if (Type == FTryllLabCheckSpec::TypeIntentNotFound
+		|| Type == FTryllLabCheckSpec::TypeIntentUnsure)
 	{
 		Kv(Out, TEXT("node"), Check.Node);
 	}

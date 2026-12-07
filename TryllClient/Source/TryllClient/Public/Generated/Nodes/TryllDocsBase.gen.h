@@ -13,4 +13,4 @@
  * in here for TryllDocs.h and the node help links. A wide literal, so it concatenates with
  * TEXT("path"): `TRYLL_DOCS_BASE_URL TEXT("how-to/page.html")`.
  */
-#define TRYLL_DOCS_BASE_URL TEXT("https://docs.tryllengine.com/v0.10/")
+#define TRYLL_DOCS_BASE_URL TEXT("https://docs.tryllengine.com/v0.11/")

@@ -4,8 +4,10 @@
 
 #include "TryllVoiceProfileCustomization.h"
 
+#include "TryllLanguages.h"
 #include "TryllModelCatalogFile.h"
 #include "TryllModelInfo.h"
+#include "TryllModelManifest.h"
 #include "TryllNestedStructCustomization.h"
 #include "TryllVoiceProfile.h"
 #include "TryllWorkflowValidator.h"
@@ -108,12 +110,48 @@ namespace
 		if (Caps->bDeliveryInstruction)   Parts.Add(TEXT("delivery instructions"));
 		if (Caps->bExpressiveness)        Parts.Add(TEXT("expressiveness"));
 		if (Caps->bSpeed)                 Parts.Add(TEXT("speed"));
+		if (Caps->bLoudness)              Parts.Add(TEXT("loudness"));
 		if (Caps->bLanguagePerCall)       Parts.Add(TEXT("per-call language"));
-		const bool bModesCanChange = Caps->bReferenceVoice || Caps->bDeliveryInstruction || Caps->bExpressiveness || Caps->bSpeed;
+		if (Caps->Emotions.Num() > 0)     Parts.Add(FString::Printf(TEXT("%d emotions"), Caps->Emotions.Num()));
+		const bool bModesCanChange = Caps->bReferenceVoice || Caps->bDeliveryInstruction || Caps->bExpressiveness || Caps->bSpeed
+			|| Caps->bLoudness || Caps->Emotions.Num() > 0;
 		return FText::FromString(FString::Printf(TEXT("%s supports: %s.%s"),
 			*Model,
 			Parts.Num() > 0 ? *FString::Join(Parts, TEXT(", ")) : TEXT("its built-in voice only"),
 			bModesCanChange ? TEXT("") : TEXT(" Delivery modes must stay empty on this model; define them anyway to keep game code portable.")));
+	}
+
+	bool TryllVoiceUiContainsExact(const TArray<FString>& Values, const FString& Value)
+	{
+		return Values.ContainsByPredicate([&Value](const FString& V) { return V.Equals(Value, ESearchCase::CaseSensitive); });
+	}
+
+	/** Lang dropdown label: "Project language" for empty, "Name (code)" for a declared language, a marker for one the model does not speak. */
+	FText TryllVoiceUiLangLabel(const FString& Code, const TArray<FString>& Declared)
+	{
+		if (Code.IsEmpty())
+		{
+			return LOCTEXT("LangProject", "Project language (session locale)");
+		}
+		if (TryllVoiceUiContainsExact(Declared, Code))
+		{
+			return FText::FromString(FString::Printf(TEXT("%s (%s)"), *UTryllLanguages::LanguageDisplayName(Code), *Code));
+		}
+		const FString Primary = UTryllLanguages::LanguageOf(Code);
+		const bool bSpoken = Declared.ContainsByPredicate([&Primary](const FString& D) { return D.Equals(Primary, ESearchCase::IgnoreCase); });
+		return FText::FromString(bSpoken ? Code : FString::Printf(TEXT("%s (not a language of this model)"), *Code));
+	}
+
+	/** Emotion dropdown label: "(neutral)" for empty, a marker for a name the voice does not have. */
+	FText TryllVoiceUiEmotionLabel(const FString& Emotion, const FTryllTtsCapabilities* Caps)
+	{
+		if (Emotion.IsEmpty())
+		{
+			return LOCTEXT("EmotionNeutral", "(neutral)");
+		}
+		const bool bKnown = Caps && Caps->Emotions.ContainsByPredicate(
+			[&Emotion](const FTryllTtsEmotion& E) { return E.Name.Equals(Emotion, ESearchCase::CaseSensitive); });
+		return FText::FromString(bKnown ? Emotion : FString::Printf(TEXT("%s (not an emotion of this voice)"), *Emotion));
 	}
 
 }
@@ -149,6 +187,8 @@ void FTryllVoiceProfileCustomization::CustomizeDetails(IDetailLayoutBuilder& Det
 	const TSharedPtr<IPropertyHandle> RefVoiceHandle    = Child(GET_MEMBER_NAME_CHECKED(FTryllVoiceProfileData, ReferenceVoice));
 	const TSharedPtr<IPropertyHandle> DescriptionHandle = Child(GET_MEMBER_NAME_CHECKED(FTryllVoiceProfileData, VoiceDescription));
 	const TSharedPtr<IPropertyHandle> SpeedHandle       = Child(GET_MEMBER_NAME_CHECKED(FTryllVoiceProfileData, Speed));
+	const TSharedPtr<IPropertyHandle> LoudnessHandle    = Child(GET_MEMBER_NAME_CHECKED(FTryllVoiceProfileData, Loudness));
+	const TSharedPtr<IPropertyHandle> GapHandle         = Child(GET_MEMBER_NAME_CHECKED(FTryllVoiceProfileData, SentenceGapMs));
 	const TSharedPtr<IPropertyHandle> LangHandle        = Child(GET_MEMBER_NAME_CHECKED(FTryllVoiceProfileData, Lang));
 	const TSharedPtr<IPropertyHandle> ExprHandle        = Child(GET_MEMBER_NAME_CHECKED(FTryllVoiceProfileData, Expressiveness));
 	const TSharedPtr<IPropertyHandle> PrepareHandle     = Child(GET_MEMBER_NAME_CHECKED(FTryllVoiceProfileData, Prepare));
@@ -170,6 +210,14 @@ void FTryllVoiceProfileCustomization::CustomizeDetails(IDetailLayoutBuilder& Det
 	{
 		const UTryllVoiceProfile* Profile = WeakProfile.Get();
 		return Profile ? Profile->Voice.TtsModelName.Name : FString();
+	};
+	// Languages the model declares, cached in the model manifest when it was
+	// registered; empty = unknown.
+	const auto DeclaredLanguagesOf = [ModelOf]() -> TArray<FString>
+	{
+		const FString Model = ModelOf();
+		const UTryllModelManifest* Manifest = UTryllModelManifest::GetActive();
+		return Manifest && !Model.IsEmpty() ? Manifest->LanguagesOf(Model) : TArray<FString>();
 	};
 
 	IDetailCategoryBuilder& Category = DetailBuilder.EditCategory(TEXT("Voice"));
@@ -232,6 +280,12 @@ void FTryllVoiceProfileCustomization::CustomizeDetails(IDetailLayoutBuilder& Det
 				{
 					Add(Index, FString::FromInt(Index));
 				}
+			}
+			// Single-speaker and unknown models: 0 is always valid, so a value left out
+			// of range by a model switch can be set back (it used to be the only entry).
+			if (Menu->Ids.Num() == 0)
+			{
+				Add(0, TEXT("0"));
 			}
 			if (!Menu->Ids.Contains(Current))
 			{
@@ -315,13 +369,108 @@ void FTryllVoiceProfileCustomization::CustomizeDetails(IDetailLayoutBuilder& Det
 		return TryllVoiceUiFieldVisibility(Caps, Caps && Caps->bSpeed,
 			Profile && !FMath::IsNearlyEqual(Profile->Voice.Speed, 1.f));
 	}));
-	Category.AddProperty(LangHandle).Visibility(TAttribute<EVisibility>::CreateLambda([CapsOf, WeakProfile]()
+	if (LoudnessHandle.IsValid())
 	{
-		const FTryllTtsCapabilities* Caps = CapsOf();
-		const UTryllVoiceProfile* Profile = WeakProfile.Get();
-		return TryllVoiceUiFieldVisibility(Caps, Caps && Caps->bLanguagePerCall,
-			Profile && !Profile->Voice.Lang.IsEmpty());
-	}));
+		Category.AddProperty(LoudnessHandle).Visibility(TAttribute<EVisibility>::CreateLambda([CapsOf, WeakProfile]()
+		{
+			const FTryllTtsCapabilities* Caps = CapsOf();
+			const UTryllVoiceProfile* Profile = WeakProfile.Get();
+			return TryllVoiceUiFieldVisibility(Caps, Caps && Caps->bLoudness,
+				Profile && !FMath::IsNearlyEqual(Profile->Voice.Loudness, 1.f));
+		}));
+	}
+	if (GapHandle.IsValid())
+	{
+		// Every TTS family supports the sentence gap: always shown.
+		Category.AddProperty(GapHandle).DisplayName(LOCTEXT("SentenceGap", "Sentence Gap (ms)"));
+	}
+	{
+		// Lang: a dropdown of the model's declared languages (model manifest) plus
+		// "follow the project language"; a value the model does not declare (or a
+		// regional tag such as en-GB) stays visible as the current entry. A plain text
+		// field while the model's languages are unknown.
+		IDetailPropertyRow& Row = Category.AddProperty(LangHandle);
+		Row.Visibility(TAttribute<EVisibility>::CreateLambda([CapsOf, WeakProfile]()
+		{
+			const FTryllTtsCapabilities* Caps = CapsOf();
+			const UTryllVoiceProfile* Profile = WeakProfile.Get();
+			return TryllVoiceUiFieldVisibility(Caps, Caps && Caps->bLanguagePerCall,
+				Profile && !Profile->Voice.Lang.IsEmpty());
+		}));
+		Row.CustomWidget()
+			.NameContent()
+			[
+				LangHandle->CreatePropertyNameWidget()
+			]
+			.ValueContent()
+			.MinDesiredWidth(250.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot()
+				.FillWidth(1.f)
+				.VAlign(VAlign_Center)
+				[
+					SNew(SBox)
+					.Visibility_Lambda([DeclaredLanguagesOf]()
+					{
+						return DeclaredLanguagesOf().Num() == 0 ? EVisibility::Visible : EVisibility::Collapsed;
+					})
+					[
+						LangHandle->CreatePropertyValueWidget()
+					]
+				]
+				+ SHorizontalBox::Slot()
+				.FillWidth(1.f)
+				.VAlign(VAlign_Center)
+				[
+					SNew(SComboButton)
+					.Visibility_Lambda([DeclaredLanguagesOf]()
+					{
+						return DeclaredLanguagesOf().Num() > 0 ? EVisibility::Visible : EVisibility::Collapsed;
+					})
+					.OnGetMenuContent_Lambda([DeclaredLanguagesOf, LangHandle]()
+					{
+						const TArray<FString> Declared = DeclaredLanguagesOf();
+						FMenuBuilder Menu(/*bInShouldCloseWindowAfterMenuSelection*/ true, nullptr);
+						const auto Add = [&Menu, &Declared, LangHandle](const FString& Code, const FText& Tip)
+						{
+							Menu.AddMenuEntry(
+								TryllVoiceUiLangLabel(Code, Declared),
+								Tip,
+								FSlateIcon(),
+								FUIAction(FExecuteAction::CreateLambda([LangHandle, Code]() { LangHandle->SetValue(Code); })));
+						};
+						Add(FString(), LOCTEXT("LangProjectTip",
+							"Follow the session locale (Project Settings language), then the model default."));
+						TArray<FString> Added;
+						for (const FString& Code : Declared)
+						{
+							if (Code.IsEmpty() || TryllVoiceUiContainsExact(Added, Code))
+							{
+								continue;
+							}
+							Added.Add(Code);
+							Add(Code, FText::GetEmpty());
+						}
+						const FString Current = TryllVoiceUiString(LangHandle);
+						if (!Current.IsEmpty() && !TryllVoiceUiContainsExact(Added, Current))
+						{
+							Add(Current, FText::GetEmpty());
+						}
+						return Menu.MakeWidget();
+					})
+					.ButtonContent()
+					[
+						SNew(STextBlock)
+						.Font(IDetailLayoutBuilder::GetDetailFont())
+						.Text_Lambda([DeclaredLanguagesOf, LangHandle]()
+						{
+							return TryllVoiceUiLangLabel(TryllVoiceUiString(LangHandle), DeclaredLanguagesOf());
+						})
+					]
+				]
+			];
+	}
 	Category.AddProperty(ExprHandle).Visibility(TAttribute<EVisibility>::CreateLambda([CapsOf, WeakProfile]()
 	{
 		const FTryllTtsCapabilities* Caps = CapsOf();
@@ -383,7 +532,7 @@ void FTryllVoiceProfileCustomization::CustomizeDetails(IDetailLayoutBuilder& Det
 	Category.AddProperty(PrepareHandle, EPropertyLocation::Advanced);
 
 	// ── Issues ─────────────────────────────────────────────────────────────
-	const auto IssuesText = [WeakProfile, CapsOf]() -> FString
+	const auto IssuesText = [WeakProfile, CapsOf, DeclaredLanguagesOf]() -> FString
 	{
 		const UTryllVoiceProfile* Profile = WeakProfile.Get();
 		if (!Profile)
@@ -392,6 +541,7 @@ void FTryllVoiceProfileCustomization::CustomizeDetails(IDetailLayoutBuilder& Det
 		}
 		TArray<FTryllWorkflowIssue> Issues;
 		Profile->Voice.Validate(TEXT("Voice"), Issues);
+		Profile->Voice.ValidateLanguage(DeclaredLanguagesOf(), TEXT("Voice"), Issues);
 		if (const FTryllTtsCapabilities* Caps = CapsOf())
 		{
 			Profile->Voice.ValidateAgainst(*Caps, TEXT("Voice"), Issues);
@@ -482,6 +632,9 @@ void FTryllDeliveryModeCustomization::CustomizeChildren(
 	const TSharedPtr<IPropertyHandle> InstrHandle  = Child(GET_MEMBER_NAME_CHECKED(FTryllDeliveryMode, Instruction));
 	const TSharedPtr<IPropertyHandle> ExprHandle   = Child(GET_MEMBER_NAME_CHECKED(FTryllDeliveryMode, Expressiveness));
 	const TSharedPtr<IPropertyHandle> ScaleHandle  = Child(GET_MEMBER_NAME_CHECKED(FTryllDeliveryMode, SpeedScale));
+	const TSharedPtr<IPropertyHandle> EmotionHandle = Child(GET_MEMBER_NAME_CHECKED(FTryllDeliveryMode, Emotion));
+	const TSharedPtr<IPropertyHandle> LoudScaleHandle = Child(GET_MEMBER_NAME_CHECKED(FTryllDeliveryMode, LoudnessScale));
+	const TSharedPtr<IPropertyHandle> GapHandle    = Child(GET_MEMBER_NAME_CHECKED(FTryllDeliveryMode, SentenceGapMs));
 	const TSharedPtr<IPropertyHandle> ClipPathHandle = ClipHandle.IsValid()
 		? ClipHandle->GetChildHandle(GET_MEMBER_NAME_CHECKED(FTryllStoragePath, Path))
 		: TSharedPtr<IPropertyHandle>();
@@ -530,6 +683,117 @@ void FTryllDeliveryModeCustomization::CustomizeChildren(
 			const FTryllTtsCapabilities* Caps = CapsOf();
 			return TryllVoiceUiFieldVisibility(Caps, Caps && Caps->bSpeed, !FMath::IsNearlyEqual(TryllVoiceUiFloat(ScaleHandle, 1.f), 1.f));
 		}));
+	}
+	if (EmotionHandle.IsValid())
+	{
+		// A dropdown of the voice's emotions (the guide is each entry's tooltip), or a
+		// text field while the model's emotions are unknown.
+		const auto HasList = [CapsOf]()
+		{
+			const FTryllTtsCapabilities* Caps = CapsOf();
+			return Caps && Caps->Emotions.Num() > 0;
+		};
+		IDetailPropertyRow& Row = ChildBuilder.AddProperty(EmotionHandle.ToSharedRef());
+		Row.Visibility(TAttribute<EVisibility>::CreateLambda([CapsOf, EmotionHandle]()
+		{
+			const FTryllTtsCapabilities* Caps = CapsOf();
+			return TryllVoiceUiFieldVisibility(Caps, Caps && Caps->Emotions.Num() > 0, !TryllVoiceUiString(EmotionHandle).IsEmpty());
+		}));
+		Row.CustomWidget()
+			.NameContent()
+			[
+				EmotionHandle->CreatePropertyNameWidget()
+			]
+			.ValueContent()
+			.MinDesiredWidth(250.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot()
+				.FillWidth(1.f)
+				.VAlign(VAlign_Center)
+				[
+					SNew(SBox)
+					.Visibility_Lambda([HasList]() { return HasList() ? EVisibility::Collapsed : EVisibility::Visible; })
+					[
+						EmotionHandle->CreatePropertyValueWidget()
+					]
+				]
+				+ SHorizontalBox::Slot()
+				.FillWidth(1.f)
+				.VAlign(VAlign_Center)
+				[
+					SNew(SComboButton)
+					.Visibility_Lambda([HasList]() { return HasList() ? EVisibility::Visible : EVisibility::Collapsed; })
+					.ToolTipText(TAttribute<FText>::CreateLambda([CapsOf, EmotionHandle]()
+					{
+						const FString Current = TryllVoiceUiString(EmotionHandle);
+						if (const FTryllTtsCapabilities* Caps = CapsOf())
+						{
+							for (const FTryllTtsEmotion& E : Caps->Emotions)
+							{
+								if (!Current.IsEmpty() && E.Name.Equals(Current, ESearchCase::CaseSensitive) && !E.Guide.IsEmpty())
+								{
+									return FText::FromString(E.Guide);
+								}
+							}
+						}
+						return EmotionHandle->GetToolTipText();
+					}))
+					.OnGetMenuContent_Lambda([CapsOf, EmotionHandle]()
+					{
+						FMenuBuilder Menu(/*bInShouldCloseWindowAfterMenuSelection*/ true, nullptr);
+						const auto Add = [&Menu, EmotionHandle](const FString& Name, const FText& Label, const FText& Tip)
+						{
+							Menu.AddMenuEntry(Label, Tip, FSlateIcon(),
+								FUIAction(FExecuteAction::CreateLambda([EmotionHandle, Name]() { EmotionHandle->SetValue(Name); })));
+						};
+						Add(FString(), LOCTEXT("EmotionNeutralEntry", "(neutral)"),
+							LOCTEXT("EmotionNeutralTip", "No emotion: the voice's neutral delivery."));
+						const FTryllTtsCapabilities* Caps = CapsOf();
+						TArray<FString> Added;
+						if (Caps)
+						{
+							for (const FTryllTtsEmotion& E : Caps->Emotions)
+							{
+								if (E.Name.IsEmpty() || TryllVoiceUiContainsExact(Added, E.Name))
+								{
+									continue;
+								}
+								Added.Add(E.Name);
+								Add(E.Name, FText::FromString(E.Name), FText::FromString(E.Guide));
+							}
+						}
+						const FString Current = TryllVoiceUiString(EmotionHandle);
+						if (!Current.IsEmpty() && !TryllVoiceUiContainsExact(Added, Current))
+						{
+							Add(Current, TryllVoiceUiEmotionLabel(Current, Caps), FText::GetEmpty());
+						}
+						return Menu.MakeWidget();
+					})
+					.ButtonContent()
+					[
+						SNew(STextBlock)
+						.Font(IDetailLayoutBuilder::GetDetailFont())
+						.Text_Lambda([CapsOf, EmotionHandle]()
+						{
+							return TryllVoiceUiEmotionLabel(TryllVoiceUiString(EmotionHandle), CapsOf());
+						})
+					]
+				]
+			];
+	}
+	if (LoudScaleHandle.IsValid())
+	{
+		ChildBuilder.AddProperty(LoudScaleHandle.ToSharedRef()).Visibility(TAttribute<EVisibility>::CreateLambda([CapsOf, LoudScaleHandle]()
+		{
+			const FTryllTtsCapabilities* Caps = CapsOf();
+			return TryllVoiceUiFieldVisibility(Caps, Caps && Caps->bLoudness, !FMath::IsNearlyEqual(TryllVoiceUiFloat(LoudScaleHandle, 1.f), 1.f));
+		}));
+	}
+	if (GapHandle.IsValid())
+	{
+		// Every TTS family supports the sentence gap: always shown. -1 = the profile's.
+		ChildBuilder.AddProperty(GapHandle.ToSharedRef()).DisplayName(LOCTEXT("ModeSentenceGap", "Sentence Gap (ms)"));
 	}
 }
 

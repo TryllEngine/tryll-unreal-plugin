@@ -15,6 +15,17 @@
 struct TRYLLCLIENTEDITOR_API FTryllModelManagerPresentation
 {
 	static FString FmtDecimalBytes(int64 Bytes);
+	/**
+	 * Memory line of a Lingotion voice: CPU only, so RAM; the estimate is the server's
+	 * ONNX TTS band (the files it needs x 1.0-1.5), as the Memory panel shows it.
+	 */
+	static FString LingotionMemoryText(int64 FootprintBytes);
+
+	/// Engine as the Model Manager shows and filters it: "lingotion" for a Lingotion
+	/// voice (its inference runs on ONNX Runtime inside libthespeon, but no other
+	/// onnx-runtime setting applies to it), else the catalog engine. The manifest keeps
+	/// the real engine; this is presentation only.
+	static FString DisplayEngine(const FString& Engine, const FString& Provider);
 	static FString FmtSpeed(float BytesPerSec);
 	static FString FmtEta(float Seconds);
 	static bool SupportsPlacement(const FString& ModelType);

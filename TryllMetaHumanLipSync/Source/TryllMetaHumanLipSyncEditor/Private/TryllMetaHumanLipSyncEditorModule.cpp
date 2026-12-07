@@ -17,7 +17,11 @@ class FTryllMetaHumanLipSyncEditorModule : public IModuleInterface
 public:
 	virtual void StartupModule() override
 	{
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8)
+		FCoreDelegates::GetOnPostEngineInit().AddLambda([]()
+#else
 		FCoreDelegates::OnPostEngineInit.AddLambda([]()
+#endif
 		{
 			GetMutableDefault<UTryllMetaHumanLipSyncSettings>()->RefreshStatus();
 		});

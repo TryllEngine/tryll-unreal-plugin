@@ -82,6 +82,10 @@ struct InstructionParams;
 struct InstructionParamsBuilder;
 struct InstructionParamsT;
 
+struct ClassifyIntentClassThreshold;
+struct ClassifyIntentClassThresholdBuilder;
+struct ClassifyIntentClassThresholdT;
+
 struct ClassifyIntentParams;
 struct ClassifyIntentParamsBuilder;
 struct ClassifyIntentParamsT;
@@ -164,6 +168,8 @@ bool operator==(const WriteToMemoryParamsT &lhs, const WriteToMemoryParamsT &rhs
 bool operator!=(const WriteToMemoryParamsT &lhs, const WriteToMemoryParamsT &rhs);
 bool operator==(const InstructionParamsT &lhs, const InstructionParamsT &rhs);
 bool operator!=(const InstructionParamsT &lhs, const InstructionParamsT &rhs);
+bool operator==(const ClassifyIntentClassThresholdT &lhs, const ClassifyIntentClassThresholdT &rhs);
+bool operator!=(const ClassifyIntentClassThresholdT &lhs, const ClassifyIntentClassThresholdT &rhs);
 bool operator==(const ClassifyIntentParamsT &lhs, const ClassifyIntentParamsT &rhs);
 bool operator!=(const ClassifyIntentParamsT &lhs, const ClassifyIntentParamsT &rhs);
 bool operator==(const ClassifyIntentEntryT &lhs, const ClassifyIntentEntryT &rhs);
@@ -2904,6 +2910,114 @@ inline ::flatbuffers::Offset<InstructionParams> CreateInstructionParamsDirect(
 
 ::flatbuffers::Offset<InstructionParams> CreateInstructionParams(::flatbuffers::FlatBufferBuilder &_fbb, const InstructionParamsT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
 
+struct ClassifyIntentClassThresholdT : public ::flatbuffers::NativeTable {
+  typedef ClassifyIntentClassThreshold TableType;
+  std::string name{};
+  float threshold = 0.25f;
+  float margin = 0.0f;
+  float probability_margin = -1.0f;
+};
+
+/// One class in ClassifyIntent's per-class threshold table.
+struct ClassifyIntentClassThreshold FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef ClassifyIntentClassThresholdT NativeTableType;
+  typedef ClassifyIntentClassThresholdBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_NAME = 4,
+    VT_THRESHOLD = 6,
+    VT_MARGIN = 8,
+    VT_PROBABILITY_MARGIN = 10
+  };
+  /// Class name, as written in the metadata field named by Class Field.
+  const ::flatbuffers::String *name() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_NAME);
+  }
+  /// Max cosine distance for this class (0 = identical, 2 = opposite).
+  float threshold() const {
+    return GetField<float>(VT_THRESHOLD, 0.25f);
+  }
+  /// How far the runner-up must trail. 0 = a near-tie still counts as Found.
+  float margin() const {
+    return GetField<float>(VT_MARGIN, 0.0f);
+  }
+  /// LinearHead only: how far the runner-up's probability must trail for this
+  /// class. Negative = the node's Probability Margin. 0 = a near-tie still
+  /// counts as Found.
+  float probability_margin() const {
+    return GetField<float>(VT_PROBABILITY_MARGIN, -1.0f);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyOffset(verifier, VT_NAME) &&
+           verifier.VerifyString(name()) &&
+           VerifyField<float>(verifier, VT_THRESHOLD, 4) &&
+           VerifyField<float>(verifier, VT_MARGIN, 4) &&
+           VerifyField<float>(verifier, VT_PROBABILITY_MARGIN, 4) &&
+           verifier.EndTable();
+  }
+  ClassifyIntentClassThresholdT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  void UnPackTo(ClassifyIntentClassThresholdT *_o, const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
+  static ::flatbuffers::Offset<ClassifyIntentClassThreshold> Pack(::flatbuffers::FlatBufferBuilder &_fbb, const ClassifyIntentClassThresholdT* _o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+};
+
+struct ClassifyIntentClassThresholdBuilder {
+  typedef ClassifyIntentClassThreshold Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_name(::flatbuffers::Offset<::flatbuffers::String> name) {
+    fbb_.AddOffset(ClassifyIntentClassThreshold::VT_NAME, name);
+  }
+  void add_threshold(float threshold) {
+    fbb_.AddElement<float>(ClassifyIntentClassThreshold::VT_THRESHOLD, threshold, 0.25f);
+  }
+  void add_margin(float margin) {
+    fbb_.AddElement<float>(ClassifyIntentClassThreshold::VT_MARGIN, margin, 0.0f);
+  }
+  void add_probability_margin(float probability_margin) {
+    fbb_.AddElement<float>(ClassifyIntentClassThreshold::VT_PROBABILITY_MARGIN, probability_margin, -1.0f);
+  }
+  explicit ClassifyIntentClassThresholdBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<ClassifyIntentClassThreshold> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<ClassifyIntentClassThreshold>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<ClassifyIntentClassThreshold> CreateClassifyIntentClassThreshold(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    ::flatbuffers::Offset<::flatbuffers::String> name = 0,
+    float threshold = 0.25f,
+    float margin = 0.0f,
+    float probability_margin = -1.0f) {
+  ClassifyIntentClassThresholdBuilder builder_(_fbb);
+  builder_.add_probability_margin(probability_margin);
+  builder_.add_margin(margin);
+  builder_.add_threshold(threshold);
+  builder_.add_name(name);
+  return builder_.Finish();
+}
+
+inline ::flatbuffers::Offset<ClassifyIntentClassThreshold> CreateClassifyIntentClassThresholdDirect(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    const char *name = nullptr,
+    float threshold = 0.25f,
+    float margin = 0.0f,
+    float probability_margin = -1.0f) {
+  auto name__ = name ? _fbb.CreateString(name) : 0;
+  return Tryll::NodeParams::CreateClassifyIntentClassThreshold(
+      _fbb,
+      name__,
+      threshold,
+      margin,
+      probability_margin);
+}
+
+::flatbuffers::Offset<ClassifyIntentClassThreshold> CreateClassifyIntentClassThreshold(::flatbuffers::FlatBufferBuilder &_fbb, const ClassifyIntentClassThresholdT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
+
 struct ClassifyIntentParamsT : public ::flatbuffers::NativeTable {
   typedef ClassifyIntentParams TableType;
   std::string embedded_string_storage{};
@@ -2915,10 +3029,23 @@ struct ClassifyIntentParamsT : public ::flatbuffers::NativeTable {
   int32_t diagnostic_topk = 5;
   std::string found_exit{};
   std::string not_found_exit{};
+  Tryll::IntentMatchMode match_mode = Tryll::IntentMatchMode_NearestExample;
+  float margin = 0.0f;
+  bool per_class_thresholds = false;
+  std::string class_field{};
+  std::vector<std::unique_ptr<Tryll::NodeParams::ClassifyIntentClassThresholdT>> class_thresholds{};
+  std::string unsure_exit{};
+  std::string gate_filter{};
+  float probability_margin = 0.25f;
+  ClassifyIntentParamsT() = default;
+  ClassifyIntentParamsT(const ClassifyIntentParamsT &o);
+  ClassifyIntentParamsT(ClassifyIntentParamsT&&) FLATBUFFERS_NOEXCEPT = default;
+  ClassifyIntentParamsT &operator=(ClassifyIntentParamsT o) FLATBUFFERS_NOEXCEPT;
 };
 
-/// Intent classification node (embedding-based, top-1 nearest-neighbour).
-/// Searches a labelled embedded storage and attaches an IntentionComponent.
+/// Intent classification node (embedding-based).
+/// Searches a labelled embedded storage and attaches an IntentionComponent
+/// on Found and on Unsure.
 struct ClassifyIntentParams FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef ClassifyIntentParamsT NativeTableType;
   typedef ClassifyIntentParamsBuilder Builder;
@@ -2931,7 +3058,15 @@ struct ClassifyIntentParams FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tab
     VT_NOTIFY_CLIENT = 14,
     VT_DIAGNOSTIC_TOPK = 16,
     VT_FOUND_EXIT = 18,
-    VT_NOT_FOUND_EXIT = 20
+    VT_NOT_FOUND_EXIT = 20,
+    VT_MATCH_MODE = 22,
+    VT_MARGIN = 24,
+    VT_PER_CLASS_THRESHOLDS = 26,
+    VT_CLASS_FIELD = 28,
+    VT_CLASS_THRESHOLDS = 30,
+    VT_UNSURE_EXIT = 32,
+    VT_GATE_FILTER = 34,
+    VT_PROBABILITY_MARGIN = 36
   };
   /// Embedded file of example phrases, each labelled with its intent.
   const ::flatbuffers::String *embedded_string_storage() const {
@@ -2975,6 +3110,51 @@ struct ClassifyIntentParams FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tab
   const ::flatbuffers::String *not_found_exit() const {
     return GetPointer<const ::flatbuffers::String *>(VT_NOT_FOUND_EXIT);
   }
+  /// Nearest Example scores the closest phrasing. Label Centroid scores the
+  /// centre of the label's phrasings. Linear Head ranks labels by a classifier
+  /// trained on all phrasings at bake time; Probability Margin decides Unsure.
+  Tryll::IntentMatchMode match_mode() const {
+    return static_cast<Tryll::IntentMatchMode>(GetField<uint8_t>(VT_MATCH_MODE, 0));
+  }
+  /// How far the next-best label must trail the winner. 0 (the default) never
+  /// takes the Unsure exit, so existing graphs route exactly as before.
+  float margin() const {
+    return GetField<float>(VT_MARGIN, 0.0f);
+  }
+  /// When on, each label's class (Class Field) may supply its own threshold
+  /// and margin. A class with no entry uses the node's Threshold and Margin.
+  /// Turn this on when some intents are costlier to get wrong than others.
+  bool per_class_thresholds() const {
+    return GetField<uint8_t>(VT_PER_CLASS_THRESHOLDS, 0) != 0;
+  }
+  /// Metadata field that names each example's class. Required while
+  /// Per-class Thresholds is on. Every example of one label must agree.
+  const ::flatbuffers::String *class_field() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_CLASS_FIELD);
+  }
+  /// Threshold, margin and probability margin for the classes that should
+  /// not use the node's.
+  const ::flatbuffers::Vector<::flatbuffers::Offset<Tryll::NodeParams::ClassifyIntentClassThreshold>> *class_thresholds() const {
+    return GetPointer<const ::flatbuffers::Vector<::flatbuffers::Offset<Tryll::NodeParams::ClassifyIntentClassThreshold>> *>(VT_CLASS_THRESHOLDS);
+  }
+  /// Node to run when the best label is close enough but the runner-up is
+  /// too close to call. Empty = end the turn. The event still carries the
+  /// best label, with not_found_reason "below_margin".
+  const ::flatbuffers::String *unsure_exit() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_UNSURE_EXIT);
+  }
+  /// Checked on the winning label's nearest example, after the threshold
+  /// and before the margin. A failing label is Not Found with reason
+  /// "gated", and the runner-up does not take its place. Empty = no gate.
+  const ::flatbuffers::String *gate_filter() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_GATE_FILTER);
+  }
+  /// Linear Head only: how far the winner's probability must lead the
+  /// runner-up's (0-1). Less = Unsure. Margin is not used in that mode.
+  /// A class threshold entry can set its own.
+  float probability_margin() const {
+    return GetField<float>(VT_PROBABILITY_MARGIN, 0.25f);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyOffset(verifier, VT_EMBEDDED_STRING_STORAGE) &&
@@ -2992,6 +3172,19 @@ struct ClassifyIntentParams FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tab
            verifier.VerifyString(found_exit()) &&
            VerifyOffset(verifier, VT_NOT_FOUND_EXIT) &&
            verifier.VerifyString(not_found_exit()) &&
+           VerifyField<uint8_t>(verifier, VT_MATCH_MODE, 1) &&
+           VerifyField<float>(verifier, VT_MARGIN, 4) &&
+           VerifyField<uint8_t>(verifier, VT_PER_CLASS_THRESHOLDS, 1) &&
+           VerifyOffset(verifier, VT_CLASS_FIELD) &&
+           verifier.VerifyString(class_field()) &&
+           VerifyOffset(verifier, VT_CLASS_THRESHOLDS) &&
+           verifier.VerifyVector(class_thresholds()) &&
+           verifier.VerifyVectorOfTables(class_thresholds()) &&
+           VerifyOffset(verifier, VT_UNSURE_EXIT) &&
+           verifier.VerifyString(unsure_exit()) &&
+           VerifyOffset(verifier, VT_GATE_FILTER) &&
+           verifier.VerifyString(gate_filter()) &&
+           VerifyField<float>(verifier, VT_PROBABILITY_MARGIN, 4) &&
            verifier.EndTable();
   }
   ClassifyIntentParamsT *UnPack(const ::flatbuffers::resolver_function_t *_resolver = nullptr) const;
@@ -3030,6 +3223,30 @@ struct ClassifyIntentParamsBuilder {
   void add_not_found_exit(::flatbuffers::Offset<::flatbuffers::String> not_found_exit) {
     fbb_.AddOffset(ClassifyIntentParams::VT_NOT_FOUND_EXIT, not_found_exit);
   }
+  void add_match_mode(Tryll::IntentMatchMode match_mode) {
+    fbb_.AddElement<uint8_t>(ClassifyIntentParams::VT_MATCH_MODE, static_cast<uint8_t>(match_mode), 0);
+  }
+  void add_margin(float margin) {
+    fbb_.AddElement<float>(ClassifyIntentParams::VT_MARGIN, margin, 0.0f);
+  }
+  void add_per_class_thresholds(bool per_class_thresholds) {
+    fbb_.AddElement<uint8_t>(ClassifyIntentParams::VT_PER_CLASS_THRESHOLDS, static_cast<uint8_t>(per_class_thresholds), 0);
+  }
+  void add_class_field(::flatbuffers::Offset<::flatbuffers::String> class_field) {
+    fbb_.AddOffset(ClassifyIntentParams::VT_CLASS_FIELD, class_field);
+  }
+  void add_class_thresholds(::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Tryll::NodeParams::ClassifyIntentClassThreshold>>> class_thresholds) {
+    fbb_.AddOffset(ClassifyIntentParams::VT_CLASS_THRESHOLDS, class_thresholds);
+  }
+  void add_unsure_exit(::flatbuffers::Offset<::flatbuffers::String> unsure_exit) {
+    fbb_.AddOffset(ClassifyIntentParams::VT_UNSURE_EXIT, unsure_exit);
+  }
+  void add_gate_filter(::flatbuffers::Offset<::flatbuffers::String> gate_filter) {
+    fbb_.AddOffset(ClassifyIntentParams::VT_GATE_FILTER, gate_filter);
+  }
+  void add_probability_margin(float probability_margin) {
+    fbb_.AddElement<float>(ClassifyIntentParams::VT_PROBABILITY_MARGIN, probability_margin, 0.25f);
+  }
   explicit ClassifyIntentParamsBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -3051,8 +3268,22 @@ inline ::flatbuffers::Offset<ClassifyIntentParams> CreateClassifyIntentParams(
     Tryll::NotifyClient notify_client = Tryll::NotifyClient_Disabled,
     int32_t diagnostic_topk = 5,
     ::flatbuffers::Offset<::flatbuffers::String> found_exit = 0,
-    ::flatbuffers::Offset<::flatbuffers::String> not_found_exit = 0) {
+    ::flatbuffers::Offset<::flatbuffers::String> not_found_exit = 0,
+    Tryll::IntentMatchMode match_mode = Tryll::IntentMatchMode_NearestExample,
+    float margin = 0.0f,
+    bool per_class_thresholds = false,
+    ::flatbuffers::Offset<::flatbuffers::String> class_field = 0,
+    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Tryll::NodeParams::ClassifyIntentClassThreshold>>> class_thresholds = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> unsure_exit = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> gate_filter = 0,
+    float probability_margin = 0.25f) {
   ClassifyIntentParamsBuilder builder_(_fbb);
+  builder_.add_probability_margin(probability_margin);
+  builder_.add_gate_filter(gate_filter);
+  builder_.add_unsure_exit(unsure_exit);
+  builder_.add_class_thresholds(class_thresholds);
+  builder_.add_class_field(class_field);
+  builder_.add_margin(margin);
   builder_.add_not_found_exit(not_found_exit);
   builder_.add_found_exit(found_exit);
   builder_.add_diagnostic_topk(diagnostic_topk);
@@ -3061,6 +3292,8 @@ inline ::flatbuffers::Offset<ClassifyIntentParams> CreateClassifyIntentParams(
   builder_.add_metadata_field(metadata_field);
   builder_.add_input(input);
   builder_.add_embedded_string_storage(embedded_string_storage);
+  builder_.add_per_class_thresholds(per_class_thresholds);
+  builder_.add_match_mode(match_mode);
   builder_.add_notify_client(notify_client);
   return builder_.Finish();
 }
@@ -3075,13 +3308,25 @@ inline ::flatbuffers::Offset<ClassifyIntentParams> CreateClassifyIntentParamsDir
     Tryll::NotifyClient notify_client = Tryll::NotifyClient_Disabled,
     int32_t diagnostic_topk = 5,
     const char *found_exit = nullptr,
-    const char *not_found_exit = nullptr) {
+    const char *not_found_exit = nullptr,
+    Tryll::IntentMatchMode match_mode = Tryll::IntentMatchMode_NearestExample,
+    float margin = 0.0f,
+    bool per_class_thresholds = false,
+    const char *class_field = nullptr,
+    const std::vector<::flatbuffers::Offset<Tryll::NodeParams::ClassifyIntentClassThreshold>> *class_thresholds = nullptr,
+    const char *unsure_exit = nullptr,
+    const char *gate_filter = nullptr,
+    float probability_margin = 0.25f) {
   auto embedded_string_storage__ = embedded_string_storage ? _fbb.CreateString(embedded_string_storage) : 0;
   auto input__ = input ? _fbb.CreateString(input) : 0;
   auto metadata_field__ = metadata_field ? _fbb.CreateString(metadata_field) : 0;
   auto filter__ = filter ? _fbb.CreateString(filter) : 0;
   auto found_exit__ = found_exit ? _fbb.CreateString(found_exit) : 0;
   auto not_found_exit__ = not_found_exit ? _fbb.CreateString(not_found_exit) : 0;
+  auto class_field__ = class_field ? _fbb.CreateString(class_field) : 0;
+  auto class_thresholds__ = class_thresholds ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::NodeParams::ClassifyIntentClassThreshold>>(*class_thresholds) : 0;
+  auto unsure_exit__ = unsure_exit ? _fbb.CreateString(unsure_exit) : 0;
+  auto gate_filter__ = gate_filter ? _fbb.CreateString(gate_filter) : 0;
   return Tryll::NodeParams::CreateClassifyIntentParams(
       _fbb,
       embedded_string_storage__,
@@ -3092,7 +3337,15 @@ inline ::flatbuffers::Offset<ClassifyIntentParams> CreateClassifyIntentParamsDir
       notify_client,
       diagnostic_topk,
       found_exit__,
-      not_found_exit__);
+      not_found_exit__,
+      match_mode,
+      margin,
+      per_class_thresholds,
+      class_field__,
+      class_thresholds__,
+      unsure_exit__,
+      gate_filter__,
+      probability_margin);
 }
 
 ::flatbuffers::Offset<ClassifyIntentParams> CreateClassifyIntentParams(::flatbuffers::FlatBufferBuilder &_fbb, const ClassifyIntentParamsT *_o, const ::flatbuffers::rehasher_function_t *_rehasher = nullptr);
@@ -6320,6 +6573,55 @@ inline ::flatbuffers::Offset<InstructionParams> CreateInstructionParams(::flatbu
 }
 
 
+inline bool operator==(const ClassifyIntentClassThresholdT &lhs, const ClassifyIntentClassThresholdT &rhs) {
+  return
+      (lhs.name == rhs.name) &&
+      (lhs.threshold == rhs.threshold) &&
+      (lhs.margin == rhs.margin) &&
+      (lhs.probability_margin == rhs.probability_margin);
+}
+
+inline bool operator!=(const ClassifyIntentClassThresholdT &lhs, const ClassifyIntentClassThresholdT &rhs) {
+    return !(lhs == rhs);
+}
+
+
+inline ClassifyIntentClassThresholdT *ClassifyIntentClassThreshold::UnPack(const ::flatbuffers::resolver_function_t *_resolver) const {
+  auto _o = std::unique_ptr<ClassifyIntentClassThresholdT>(new ClassifyIntentClassThresholdT());
+  UnPackTo(_o.get(), _resolver);
+  return _o.release();
+}
+
+inline void ClassifyIntentClassThreshold::UnPackTo(ClassifyIntentClassThresholdT *_o, const ::flatbuffers::resolver_function_t *_resolver) const {
+  (void)_o;
+  (void)_resolver;
+  { auto _e = name(); if (_e) _o->name = _e->str(); }
+  { auto _e = threshold(); _o->threshold = _e; }
+  { auto _e = margin(); _o->margin = _e; }
+  { auto _e = probability_margin(); _o->probability_margin = _e; }
+}
+
+inline ::flatbuffers::Offset<ClassifyIntentClassThreshold> ClassifyIntentClassThreshold::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const ClassifyIntentClassThresholdT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  return CreateClassifyIntentClassThreshold(_fbb, _o, _rehasher);
+}
+
+inline ::flatbuffers::Offset<ClassifyIntentClassThreshold> CreateClassifyIntentClassThreshold(::flatbuffers::FlatBufferBuilder &_fbb, const ClassifyIntentClassThresholdT *_o, const ::flatbuffers::rehasher_function_t *_rehasher) {
+  (void)_rehasher;
+  (void)_o;
+  struct _VectorArgs { ::flatbuffers::FlatBufferBuilder *__fbb; const ClassifyIntentClassThresholdT* __o; const ::flatbuffers::rehasher_function_t *__rehasher; } _va = { &_fbb, _o, _rehasher}; (void)_va;
+  auto _name = _o->name.empty() ? 0 : _fbb.CreateString(_o->name);
+  auto _threshold = _o->threshold;
+  auto _margin = _o->margin;
+  auto _probability_margin = _o->probability_margin;
+  return Tryll::NodeParams::CreateClassifyIntentClassThreshold(
+      _fbb,
+      _name,
+      _threshold,
+      _margin,
+      _probability_margin);
+}
+
+
 inline bool operator==(const ClassifyIntentParamsT &lhs, const ClassifyIntentParamsT &rhs) {
   return
       (lhs.embedded_string_storage == rhs.embedded_string_storage) &&
@@ -6330,13 +6632,63 @@ inline bool operator==(const ClassifyIntentParamsT &lhs, const ClassifyIntentPar
       (lhs.notify_client == rhs.notify_client) &&
       (lhs.diagnostic_topk == rhs.diagnostic_topk) &&
       (lhs.found_exit == rhs.found_exit) &&
-      (lhs.not_found_exit == rhs.not_found_exit);
+      (lhs.not_found_exit == rhs.not_found_exit) &&
+      (lhs.match_mode == rhs.match_mode) &&
+      (lhs.margin == rhs.margin) &&
+      (lhs.per_class_thresholds == rhs.per_class_thresholds) &&
+      (lhs.class_field == rhs.class_field) &&
+      (lhs.class_thresholds.size() == rhs.class_thresholds.size() && std::equal(lhs.class_thresholds.cbegin(), lhs.class_thresholds.cend(), rhs.class_thresholds.cbegin(), [](std::unique_ptr<Tryll::NodeParams::ClassifyIntentClassThresholdT> const &a, std::unique_ptr<Tryll::NodeParams::ClassifyIntentClassThresholdT> const &b) { return (a == b) || (a && b && *a == *b); })) &&
+      (lhs.unsure_exit == rhs.unsure_exit) &&
+      (lhs.gate_filter == rhs.gate_filter) &&
+      (lhs.probability_margin == rhs.probability_margin);
 }
 
 inline bool operator!=(const ClassifyIntentParamsT &lhs, const ClassifyIntentParamsT &rhs) {
     return !(lhs == rhs);
 }
 
+
+inline ClassifyIntentParamsT::ClassifyIntentParamsT(const ClassifyIntentParamsT &o)
+      : embedded_string_storage(o.embedded_string_storage),
+        input(o.input),
+        metadata_field(o.metadata_field),
+        threshold(o.threshold),
+        filter(o.filter),
+        notify_client(o.notify_client),
+        diagnostic_topk(o.diagnostic_topk),
+        found_exit(o.found_exit),
+        not_found_exit(o.not_found_exit),
+        match_mode(o.match_mode),
+        margin(o.margin),
+        per_class_thresholds(o.per_class_thresholds),
+        class_field(o.class_field),
+        unsure_exit(o.unsure_exit),
+        gate_filter(o.gate_filter),
+        probability_margin(o.probability_margin) {
+  class_thresholds.reserve(o.class_thresholds.size());
+  for (const auto &class_thresholds_ : o.class_thresholds) { class_thresholds.emplace_back((class_thresholds_) ? new Tryll::NodeParams::ClassifyIntentClassThresholdT(*class_thresholds_) : nullptr); }
+}
+
+inline ClassifyIntentParamsT &ClassifyIntentParamsT::operator=(ClassifyIntentParamsT o) FLATBUFFERS_NOEXCEPT {
+  std::swap(embedded_string_storage, o.embedded_string_storage);
+  std::swap(input, o.input);
+  std::swap(metadata_field, o.metadata_field);
+  std::swap(threshold, o.threshold);
+  std::swap(filter, o.filter);
+  std::swap(notify_client, o.notify_client);
+  std::swap(diagnostic_topk, o.diagnostic_topk);
+  std::swap(found_exit, o.found_exit);
+  std::swap(not_found_exit, o.not_found_exit);
+  std::swap(match_mode, o.match_mode);
+  std::swap(margin, o.margin);
+  std::swap(per_class_thresholds, o.per_class_thresholds);
+  std::swap(class_field, o.class_field);
+  std::swap(class_thresholds, o.class_thresholds);
+  std::swap(unsure_exit, o.unsure_exit);
+  std::swap(gate_filter, o.gate_filter);
+  std::swap(probability_margin, o.probability_margin);
+  return *this;
+}
 
 inline ClassifyIntentParamsT *ClassifyIntentParams::UnPack(const ::flatbuffers::resolver_function_t *_resolver) const {
   auto _o = std::unique_ptr<ClassifyIntentParamsT>(new ClassifyIntentParamsT());
@@ -6356,6 +6708,14 @@ inline void ClassifyIntentParams::UnPackTo(ClassifyIntentParamsT *_o, const ::fl
   { auto _e = diagnostic_topk(); _o->diagnostic_topk = _e; }
   { auto _e = found_exit(); if (_e) _o->found_exit = _e->str(); }
   { auto _e = not_found_exit(); if (_e) _o->not_found_exit = _e->str(); }
+  { auto _e = match_mode(); _o->match_mode = _e; }
+  { auto _e = margin(); _o->margin = _e; }
+  { auto _e = per_class_thresholds(); _o->per_class_thresholds = _e; }
+  { auto _e = class_field(); if (_e) _o->class_field = _e->str(); }
+  { auto _e = class_thresholds(); if (_e) { _o->class_thresholds.resize(_e->size()); for (::flatbuffers::uoffset_t _i = 0; _i < _e->size(); _i++) { if(_o->class_thresholds[_i]) { _e->Get(_i)->UnPackTo(_o->class_thresholds[_i].get(), _resolver); } else { _o->class_thresholds[_i] = std::unique_ptr<Tryll::NodeParams::ClassifyIntentClassThresholdT>(_e->Get(_i)->UnPack(_resolver)); }; } } else { _o->class_thresholds.resize(0); } }
+  { auto _e = unsure_exit(); if (_e) _o->unsure_exit = _e->str(); }
+  { auto _e = gate_filter(); if (_e) _o->gate_filter = _e->str(); }
+  { auto _e = probability_margin(); _o->probability_margin = _e; }
 }
 
 inline ::flatbuffers::Offset<ClassifyIntentParams> ClassifyIntentParams::Pack(::flatbuffers::FlatBufferBuilder &_fbb, const ClassifyIntentParamsT* _o, const ::flatbuffers::rehasher_function_t *_rehasher) {
@@ -6375,6 +6735,14 @@ inline ::flatbuffers::Offset<ClassifyIntentParams> CreateClassifyIntentParams(::
   auto _diagnostic_topk = _o->diagnostic_topk;
   auto _found_exit = _o->found_exit.empty() ? 0 : _fbb.CreateString(_o->found_exit);
   auto _not_found_exit = _o->not_found_exit.empty() ? 0 : _fbb.CreateString(_o->not_found_exit);
+  auto _match_mode = _o->match_mode;
+  auto _margin = _o->margin;
+  auto _per_class_thresholds = _o->per_class_thresholds;
+  auto _class_field = _o->class_field.empty() ? 0 : _fbb.CreateString(_o->class_field);
+  auto _class_thresholds = _o->class_thresholds.size() ? _fbb.CreateVector<::flatbuffers::Offset<Tryll::NodeParams::ClassifyIntentClassThreshold>> (_o->class_thresholds.size(), [](size_t i, _VectorArgs *__va) { return CreateClassifyIntentClassThreshold(*__va->__fbb, __va->__o->class_thresholds[i].get(), __va->__rehasher); }, &_va ) : 0;
+  auto _unsure_exit = _o->unsure_exit.empty() ? 0 : _fbb.CreateString(_o->unsure_exit);
+  auto _gate_filter = _o->gate_filter.empty() ? 0 : _fbb.CreateString(_o->gate_filter);
+  auto _probability_margin = _o->probability_margin;
   return Tryll::NodeParams::CreateClassifyIntentParams(
       _fbb,
       _embedded_string_storage,
@@ -6385,7 +6753,15 @@ inline ::flatbuffers::Offset<ClassifyIntentParams> CreateClassifyIntentParams(::
       _notify_client,
       _diagnostic_topk,
       _found_exit,
-      _not_found_exit);
+      _not_found_exit,
+      _match_mode,
+      _margin,
+      _per_class_thresholds,
+      _class_field,
+      _class_thresholds,
+      _unsure_exit,
+      _gate_filter,
+      _probability_margin);
 }
 
 

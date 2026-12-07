@@ -33,7 +33,8 @@ public class TryllMetaHumanLipSync : ModuleRules
 			PublicDependencyModuleNames.Add("SpeechAnimationSolver");
 		}
 
-		if (Target.Platform == UnrealTargetPlatform.Win64 && Target.Type != TargetType.Editor && Target.Type != TargetType.Server)
+		if ((Target.Platform == UnrealTargetPlatform.Win64 || Target.Platform == UnrealTargetPlatform.Mac)
+			&& Target.Type != TargetType.Editor && Target.Type != TargetType.Server)
 		{
 			CheckProjectModelIsSetUp(Target);
 		}
@@ -44,7 +45,13 @@ public class TryllMetaHumanLipSync : ModuleRules
 		if (Target.ProjectFile == null)
 			return;
 
-		const string AssetName = "solar-1-2700_blend-0v65.uasset";
+		// The project copy Set Up writes; it depends on the engine version, as
+		// ModelPackagePath in TryllMetaHumanLipSyncPaths.h does.
+		bool bStreamingModel = Target.Version.MajorVersion > 5
+			|| (Target.Version.MajorVersion == 5 && Target.Version.MinorVersion >= 8);
+		string AssetName = bStreamingModel
+			? "xsada_face_base_fp32_v2_0_0.uasset"
+			: "solar-1-2700_blend-0v65.uasset";
 		string AssetPath = Path.Combine(
 			Target.ProjectFile.Directory.FullName, "Content", "TryllMetaHumanLipSync", AssetName);
 

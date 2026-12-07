@@ -21,6 +21,7 @@ const TCHAR* FTryllDialogLabChecks::KindMaxWords            = TEXT("max_words");
 const TCHAR* FTryllDialogLabChecks::KindInvalidRegex        = TEXT("invalid_regex");
 const TCHAR* FTryllDialogLabChecks::KindIntentIs            = TEXT("intent_is");
 const TCHAR* FTryllDialogLabChecks::KindIntentNotFound      = TEXT("intent_not_found");
+const TCHAR* FTryllDialogLabChecks::KindIntentUnsure        = TEXT("intent_unsure");
 const TCHAR* FTryllDialogLabChecks::KindIntentUnavailable   = TEXT("intent_unavailable");
 const TCHAR* FTryllDialogLabChecks::KindAttributeIs         = TEXT("attribute_is");
 const TCHAR* FTryllDialogLabChecks::KindAttributeScore      = TEXT("attribute_score");
@@ -409,6 +410,35 @@ namespace
 		return Result(Check, Kind, Arg, false, IntentIsActual(Last, Check.Intent));
 	}
 
+	// Passes when any addressed classifier took the unsure exit. A found label
+	// and a not_found miss, including a logprob near-tie, both fail.
+	FTryllLabCheckOutcome EvaluateUnsure(
+		const FTryllLabCheckSpec& Check, const FString& Kind, const FString& Arg,
+		const FTurnContext& Ctx)
+	{
+		if (!Ctx.HasDiagnostics())
+		{
+			return Result(Check, FTryllDialogLabChecks::KindIntentUnavailable, Arg, false, AbsenceActual(Ctx.Absence));
+		}
+		TArray<FTryllIntentExecution> Addressed;
+		FString Unavail;
+		if (!TryAddress(Ctx.DebugInfo, Check.Node, Addressed, Unavail))
+		{
+			return Result(Check, FTryllDialogLabChecks::KindIntentUnavailable, Arg, false, Unavail);
+		}
+
+		const FTryllIntentExecution* Last = nullptr;
+		for (const FTryllIntentExecution& Execution : Addressed)
+		{
+			Last = &Execution;
+			if (Execution.ExitRoute == TEXT("unsure") || Execution.Status == TEXT("unsure"))
+			{
+				return Result(Check, Kind, Arg, true);
+			}
+		}
+		return Result(Check, Kind, Arg, false, IntentIsActual(Last, FString()));
+	}
+
 	FTryllLabCheckOutcome EvaluateAttribute(
 		const FTryllLabCheckSpec& Check, const FString& Kind, const FString& Arg,
 		const FTurnContext& Ctx, TFunctionRef<bool(const FString&)> Accept)
@@ -463,6 +493,10 @@ namespace
 		if (Type == FTryllLabCheckSpec::TypeIntentNotFound)
 		{
 			return EvaluateIntent(Check, Kind, Arg, Ctx, true);
+		}
+		if (Type == FTryllLabCheckSpec::TypeIntentUnsure)
+		{
+			return EvaluateUnsure(Check, Kind, Arg, Ctx);
 		}
 		if (Type == FTryllLabCheckSpec::TypeAttributeEquals)
 		{
@@ -614,6 +648,14 @@ FString FTryllDialogLabChecks::LabelFor(const FString& Kind, const FString& Arg,
 			: Node + TEXT(": intent not found");
 		return Actual.IsEmpty() ? BaseLabel : BaseLabel + TEXT(" (") + Actual + TEXT(")");
 	}
+	if (Kind == KindIntentUnsure)
+	{
+		const FString Node = Arg;
+		const FString BaseLabel = Node.IsEmpty()
+			? FString(TEXT("intent is unsure"))
+			: Node + TEXT(": intent is unsure");
+		return Actual.IsEmpty() ? BaseLabel : BaseLabel + TEXT(" (") + Actual + TEXT(")");
+	}
 	if (Kind == KindIntentUnavailable)
 	{
 		return Actual.IsEmpty()
@@ -708,6 +750,7 @@ void FTryllDialogLabChecks::Identity(const FTryllLabCheckSpec& Check, FString& O
 	else if (Type == FTryllLabCheckSpec::TypeWordCount)       { OutKind = KindWordCount;      OutArg = WordCountArg(Check.MinWords, Check.MaxWords); }
 	else if (Type == FTryllLabCheckSpec::TypeIntentIs)        { OutKind = KindIntentIs;       OutArg = IntentArg(Check.Node, Check.Intent); }
 	else if (Type == FTryllLabCheckSpec::TypeIntentNotFound)  { OutKind = KindIntentNotFound; OutArg = Check.Node; }
+	else if (Type == FTryllLabCheckSpec::TypeIntentUnsure)    { OutKind = KindIntentUnsure;   OutArg = Check.Node; }
 	else if (Type == FTryllLabCheckSpec::TypeAttributeEquals) { OutKind = KindAttributeIs;    OutArg = AttributeArg(Check.Node, Check.Name, Check.Value); }
 	else if (Type == FTryllLabCheckSpec::TypeAttributeInRange){ OutKind = KindAttributeScore; OutArg = AttributeScoreArg(Check.Node, Check.Name, Check.MinScore, Check.MaxScore); }
 	else if (Type == FTryllLabCheckSpec::TypeCallsTool)       { OutKind = KindToolCall;       OutArg = Check.ToolName; }

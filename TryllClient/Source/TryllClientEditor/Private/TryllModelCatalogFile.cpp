@@ -7,6 +7,7 @@
 #include "TryllClientEditorModule.h"
 #include "TryllRuntimeSettings.h"
 #include "TryllSubsystem.h"
+#include "TryllWorkflowModelRefs.h"
 
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
@@ -20,6 +21,7 @@ TArray<FDateTime>    FTryllModelCatalogFile::CachedStamps;
 TMap<FString, int32> FTryllModelCatalogFile::Counts;
 TMap<FString, FTryllTtsCapabilities> FTryllModelCatalogFile::TtsCaps;
 TMap<FString, FString> FTryllModelCatalogFile::LicenceUrls;
+TMap<FString, FTryllTtsCapabilities> FTryllModelCatalogFile::LiveLingotionCaps;
 int32                FTryllModelCatalogFile::TotalModels = 0;
 bool                 FTryllModelCatalogFile::bParsed     = false;
 
@@ -180,6 +182,23 @@ FTryllTtsCapabilities ParseTtsCapabilities(const FJsonObject& Caps)
 			Out.VoicePresets.Add(MoveTemp(P));
 		}
 	}
+	Caps.TryGetBoolField(TEXT("loudness"), Out.bLoudness);
+	const TArray<TSharedPtr<FJsonValue>>* Emotions = nullptr;
+	if (Caps.TryGetArrayField(TEXT("emotions"), Emotions) && Emotions)
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *Emotions)
+		{
+			const TSharedPtr<FJsonObject>* Emotion = nullptr;
+			if (!Value.IsValid() || !Value->TryGetObject(Emotion) || !Emotion)
+			{
+				continue;
+			}
+			FTryllTtsEmotion E;
+			(*Emotion)->TryGetStringField(TEXT("name"), E.Name);
+			(*Emotion)->TryGetStringField(TEXT("guide"), E.Guide);
+			Out.Emotions.Add(MoveTemp(E));
+		}
+	}
 	return Out;
 }
 
@@ -325,8 +344,69 @@ bool FTryllModelCatalogFile::IsAvailable()
 
 const FTryllTtsCapabilities* FTryllModelCatalogFile::FindTtsCapabilities(const FString& ModelName)
 {
+	if (ModelName.IsEmpty())
+	{
+		return nullptr;
+	}
+	// Lingotion voices are in no catalog file (the server registers them from the
+	// Lingotion folder); every one accepts the same fields.
+	if (FTryllWorkflowModelRefs::IsLingotionVoiceName(ModelName))
+	{
+		const FTryllTtsCapabilities* Live = LiveLingotionCaps.Find(ModelName);
+		return Live ? Live : &LingotionTtsCapabilities();
+	}
 	Refresh();
-	return ModelName.IsEmpty() ? nullptr : TtsCaps.Find(ModelName);
+	return TtsCaps.Find(ModelName);
+}
+
+const TArray<FString>& FTryllModelCatalogFile::LingotionEmotionNames()
+{
+	static const TArray<FString> Names = {
+		TEXT("Ecstasy"), TEXT("Admiration"), TEXT("Terror"), TEXT("Amazement"), TEXT("Grief"), TEXT("Loathing"),
+		TEXT("Rage"), TEXT("Vigilance"), TEXT("Joy"), TEXT("Trust"), TEXT("Fear"), TEXT("Surprise"),
+		TEXT("Sadness"), TEXT("Disgust"), TEXT("Anger"), TEXT("Anticipation"), TEXT("Serenity"), TEXT("Acceptance"),
+		TEXT("Apprehension"), TEXT("Distraction"), TEXT("Pensiveness"), TEXT("Boredom"), TEXT("Annoyance"),
+		TEXT("Interest"), TEXT("Emotionless"), TEXT("Contempt"), TEXT("Remorse"), TEXT("Disapproval"), TEXT("Awe"),
+		TEXT("Submission"), TEXT("Love"), TEXT("Optimism"), TEXT("Aggressiveness"),
+	};
+	return Names;
+}
+
+const FTryllTtsCapabilities& FTryllModelCatalogFile::LingotionTtsCapabilities()
+{
+	// Mirrors LingotionVoiceService::MakeDescriptor and LingotionTtsModel on the
+	// server. The emotion list is the fixed set every voice ships with so far; the
+	// server's per-voice list (with guides) replaces it once the Model Manager has
+	// listed models (RememberLiveCapabilities).
+	static const FTryllTtsCapabilities Caps = []
+	{
+		FTryllTtsCapabilities C;
+		C.bSpeed = true;
+		C.bLanguagePerCall = true;
+		C.NumSpeakers = 1;
+		C.bLoudness = true;
+		for (const FString& Name : LingotionEmotionNames())
+		{
+			FTryllTtsEmotion Emotion;
+			Emotion.Name = Name;
+			C.Emotions.Add(MoveTemp(Emotion));
+		}
+		return C;
+	}();
+	return Caps;
+}
+
+void FTryllModelCatalogFile::RememberLiveCapabilities(const TArray<FTryllModelInfo>& Models)
+{
+	for (const FTryllModelInfo& Model : Models)
+	{
+		if (!Model.IsLingotionVoice() || !Model.bHasTtsCapabilities
+			|| Model.TtsCapabilities.Emotions.Num() == 0)   // an older server
+		{
+			continue;
+		}
+		LiveLingotionCaps.Add(Model.Name, Model.TtsCapabilities);
+	}
 }
 
 FString FTryllModelCatalogFile::FindLicenceUrl(const FString& ModelName, const FString& Engine)

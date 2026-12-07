@@ -13,6 +13,7 @@ const TCHAR* FTryllLabCheckSpec::TypeRegexMatch       = TEXT("regex_match");
 const TCHAR* FTryllLabCheckSpec::TypeWordCount        = TEXT("word_count");
 const TCHAR* FTryllLabCheckSpec::TypeIntentIs         = TEXT("intent_is");
 const TCHAR* FTryllLabCheckSpec::TypeIntentNotFound   = TEXT("intent_not_found");
+const TCHAR* FTryllLabCheckSpec::TypeIntentUnsure     = TEXT("intent_unsure");
 const TCHAR* FTryllLabCheckSpec::TypeAttributeEquals  = TEXT("attribute_equals");
 const TCHAR* FTryllLabCheckSpec::TypeAttributeInRange = TEXT("attribute_in_range");
 const TCHAR* FTryllLabCheckSpec::TypeCallsTool        = TEXT("calls_tool");
@@ -23,7 +24,7 @@ bool FTryllLabCheckSpec::IsKnownType(const FString& Type)
 	static const TCHAR* Known[] =
 	{
 		TypeMustContain, TypeMustNotContain, TypeRegexForbid, TypeRegexMatch, TypeWordCount,
-		TypeIntentIs, TypeIntentNotFound, TypeAttributeEquals, TypeAttributeInRange,
+		TypeIntentIs, TypeIntentNotFound, TypeIntentUnsure, TypeAttributeEquals, TypeAttributeInRange,
 		TypeCallsTool, TypeCallsNoTool,
 	};
 	for (const TCHAR* Id : Known)
@@ -77,6 +78,10 @@ FTryllLabCheckSpec FTryllLabCheckSpec::FromCheck(const UTryllDialogCheck* Check)
 	else if (const UTryllIntentNotFoundCheck* NF = Cast<UTryllIntentNotFoundCheck>(Check))
 	{
 		Spec.Node = NF->Node;
+	}
+	else if (const UTryllIntentUnsureCheck* U = Cast<UTryllIntentUnsureCheck>(Check))
+	{
+		Spec.Node = U->Node;
 	}
 	else if (const UTryllAttributeEqualsCheck* AE = Cast<UTryllAttributeEqualsCheck>(Check))
 	{
@@ -150,6 +155,12 @@ UTryllDialogCheck* FTryllLabCheckSpec::ToCheck(UObject* Outer) const
 	else if (Type == TypeIntentNotFound)
 	{
 		UTryllIntentNotFoundCheck* C = CastChecked<UTryllIntentNotFoundCheck>(New(UTryllIntentNotFoundCheck::StaticClass()));
+		C->Node = Node;
+		Out = C;
+	}
+	else if (Type == TypeIntentUnsure)
+	{
+		UTryllIntentUnsureCheck* C = CastChecked<UTryllIntentUnsureCheck>(New(UTryllIntentUnsureCheck::StaticClass()));
 		C->Node = Node;
 		Out = C;
 	}

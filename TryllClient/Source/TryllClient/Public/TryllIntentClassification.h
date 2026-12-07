@@ -35,7 +35,44 @@ struct TRYLLCLIENT_API FTryllIntentClassification
 	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
 	FString NotFoundReason;
 
+	/** "found", "unsure" or "not_found". Derived from NotFoundReason when an older server omits it. */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	FString Status;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	FString RunnerUpIntent;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	bool bHasRunnerUp = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	float RunnerUpDistance = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	bool bHasMargin = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	float Margin = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	FString PolicyClass;
+
+	/** LinearHead match mode only: the winner's probability. */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	bool bHasProbability = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	float Probability = 0.f;
+
+	/** LinearHead match mode only: the runner-up's probability. */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	bool bHasRunnerUpProbability = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Intent")
+	float RunnerUpProbability = 0.f;
+
 	bool Accepted() const { return NotFoundReason.IsEmpty(); }
+	bool Unsure() const { return Status == TEXT("unsure"); }
 };
 
 USTRUCT(BlueprintType)

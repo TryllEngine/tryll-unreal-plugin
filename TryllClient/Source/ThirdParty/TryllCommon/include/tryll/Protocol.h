@@ -194,7 +194,43 @@ namespace Tryll {
 ///       but new peers do not write it. A v28 server would ignore `lines` /
 ///       `instructions` and see an empty inline list — the v15 reasoning.
 ///       Reject at ConnectionReady.
-inline constexpr std::uint32_t ProtocolVersion = 29;
+///   v30: Lingotion voices. ImportLingotionPackRequest/Response and
+///       GetLingotionStatusRequest/Response are appended to MessageBody
+///       (97-100). ModelInfo gains `provider` and `footprint_bytes`;
+///       TtsCapabilitiesInfo gains `loudness` and `emotions` (TtsEmotionInfo);
+///       DeliveryMode gains `emotion` and `loudness_scale`; VoiceProfile gains
+///       `loudness`. A v29 server cannot decode the new requests and would
+///       silently ignore emotion and loudness; a v29 client would lose the new
+///       model fields. Reject at ConnectionReady. tryll/schema/
+///       protocol-schema-lock.json records the schema of each version, and
+///       ci/scripts/protocol_schema_lock.py fails a schema change that keeps
+///       the old number.
+///   v31: Sentence gap. VoiceProfile gains `sentence_gap_ms` (least silence
+///       between two sentences, default 400) and DeliveryMode gains
+///       `sentence_gap_ms` (negative = the profile's). A v30 server would
+///       ignore both and join sentences with no pause. Reject at
+///       ConnectionReady.
+///   v32: ClassifyIntentParams gains match_mode, margin, per_class_thresholds,
+///       class_field, class_thresholds, unsure_exit and gate_filter, appended
+///       after not_found_exit. ClassifyIntentClassThreshold and
+///       IntentMatchMode are new. Additive, but a v31 server would ignore
+///       them and route a centroid, a margin, or a post-threshold gate as the
+///       old nearest-example node — the v15 reasoning. Reject at ConnectionReady.
+///   v33: IntentMatchMode gains LinearHead and ClassifyIntentParams gains
+///       probability_margin, appended after gate_filter. A v32 server would
+///       read LinearHead as an unknown mode and route as the nearest-example
+///       node; reject at ConnectionReady.
+///   v34: CreateSessionRequest gains client_runtime and client_platform, both
+///       optional strings appended after model_config. They name the connecting
+///       SDK and the OS that SDK is running on. A v33 server would ignore both
+///       and could not tell a phone client from the desktop that hosts the
+///       server. Reject at ConnectionReady. A missing field on a v34 server
+///       is "unknown".
+///   v35: ClassifyIntentClassThreshold gains probability_margin (negative =
+///       the node's), appended after margin. A v34 server would ignore it and
+///       hold every class to the node's probability_margin; reject at
+///       ConnectionReady.
+inline constexpr std::uint32_t ProtocolVersion = 35;
 
 /// Max FlatBuffers payload bytes (excluding the 4-byte length prefix).
 inline constexpr std::size_t MaxFramePayloadBytes = 1048576; // 1 MB

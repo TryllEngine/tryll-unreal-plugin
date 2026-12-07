@@ -57,7 +57,7 @@ namespace
 			+ SHorizontalBox::Slot().FillWidth(0.05f);
 	}
 
-	TSharedRef<SWidget> Cell(const FString& Text, bool bMuted = false, bool bRight = false, bool bWarn = false)
+	TSharedRef<SWidget> BodyCell(const FString& Text, bool bMuted = false, bool bRight = false, bool bWarn = false)
 	{
 		FLinearColor Color = bWarn ? FTryllEditorStyle::ColWarn : (bMuted ? FTryllEditorStyle::Dim : FLinearColor::White);
 		return SNew(SBox)
@@ -252,27 +252,27 @@ void STryllMemoryPanel::RebuildBody()
 			HeaderCell(FTryllMemoryTableColumns::System[2].Header),
 			true);
 		AddRow(
-			Cell(TEXT("Unreal process RAM")),
-			Cell(FTryllMemoryPresentation::FmtBinaryBytes(ProcessRam), false, true),
-			Cell(TEXT("This editor process — RAM, not editor VRAM"), true),
+			BodyCell(TEXT("Unreal process RAM")),
+			BodyCell(FTryllMemoryPresentation::FmtBinaryBytes(ProcessRam), false, true),
+			BodyCell(TEXT("This editor process — RAM, not editor VRAM"), true),
 			false);
 		if (Snapshot.IsSet())
 		{
 			const FTryllMemorySnapshot& M = Snapshot.GetValue();
 			AddRow(
-				Cell(TEXT("Working set")),
-				Cell(FTryllMemoryPresentation::FmtBinaryBytes(M.ProcessWorkingSetBytes), false, true),
-				Cell(TEXT("Resident pages for tryll_server"), true),
+				BodyCell(TEXT("Working set")),
+				BodyCell(FTryllMemoryPresentation::FmtBinaryBytes(M.ProcessWorkingSetBytes), false, true),
+				BodyCell(TEXT("Resident pages for tryll_server"), true),
 				false);
 			AddRow(
-				Cell(TEXT("Private")),
-				Cell(FTryllMemoryPresentation::FmtBinaryBytes(M.ProcessPrivateBytes), false, true),
-				Cell(TEXT("Commit that is not shareable"), true),
+				BodyCell(TEXT("Private")),
+				BodyCell(FTryllMemoryPresentation::FmtBinaryBytes(M.ProcessPrivateBytes), false, true),
+				BodyCell(TEXT("Commit that is not shareable"), true),
 				false);
 			AddRow(
-				Cell(TEXT("Unattributed")),
-				Cell(FTryllMemoryPresentation::FmtBinaryBytes(M.UnattributedRamBytes), false, true),
-				Cell(TEXT("Working set minus attributed RAM"), true),
+				BodyCell(TEXT("Unattributed")),
+				BodyCell(FTryllMemoryPresentation::FmtBinaryBytes(M.UnattributedRamBytes), false, true),
+				BodyCell(TEXT("Working set minus attributed RAM"), true),
 				false);
 		}
 
@@ -343,12 +343,12 @@ void STryllMemoryPanel::RebuildBody()
 			for (const FTryllMemoryPresentation::FDeviceRow& D : Tables.Devices)
 			{
 				AddDevRow(
-					Cell(D.Label),
+					BodyCell(D.Label),
 					MakePill(D.Kind, FTryllEditorStyle::Dim),
-					Cell(D.Self, false, true),
-					Cell(D.Other, false, true),
-					Cell(D.Free, false, true),
-					Cell(D.Total, false, true),
+					BodyCell(D.Self, false, true),
+					BodyCell(D.Other, false, true),
+					BodyCell(D.Free, false, true),
+					BodyCell(D.Total, false, true),
 					false);
 			}
 			Dev->AddSlot().AutoHeight()
@@ -407,7 +407,7 @@ void STryllMemoryPanel::RebuildBody()
 
 			for (const FTryllMemoryPresentation::FKvRow& C : Tables.KvRows)
 			{
-				TSharedRef<SWidget> ContextCell = Cell(TEXT("—"), true);
+				TSharedRef<SWidget> ContextCell = BodyCell(TEXT("—"), true);
 				if (C.CapacityTokens > 0)
 				{
 					ContextCell = SNew(SVerticalBox)
@@ -448,14 +448,14 @@ void STryllMemoryPanel::RebuildBody()
 							]
 						]
 						+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Kv[0].Weight).VAlign(VAlign_Center)
-						[ Cell(C.Name) ]
+						[ BodyCell(C.Name) ]
 						+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Kv[1].Weight).VAlign(VAlign_Center)
 						[ MakeCenteredColumnPill(C.ClassLabel, ToneColor(C.ClassTone)) ]
 						+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Kv[2].Weight).VAlign(VAlign_Center)
-						[ Cell(C.When, true) ]
+						[ BodyCell(C.When, true) ]
 						+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Kv[3].Weight).VAlign(VAlign_Center)[ ContextCell ]
 						+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Kv[4].Weight).VAlign(VAlign_Center)
-						[ Cell(C.Reserved, false, true) ]
+						[ BodyCell(C.Reserved, false, true) ]
 					]
 				];
 			}
@@ -510,15 +510,15 @@ void STryllMemoryPanel::RebuildBody()
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Components[0].Weight).VAlign(VAlign_Center)
-					[ Cell(C.Kind, true) ]
+					[ BodyCell(C.Kind, true) ]
 					+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Components[1].Weight).VAlign(VAlign_Center)
-					[ Cell(C.Name) ]
+					[ BodyCell(C.Name) ]
 					+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Components[2].Weight).VAlign(VAlign_Center)
 					[ MakePill(C.TierLabel, ToneColor(C.TierTone)) ]
 					+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Components[3].Weight).VAlign(VAlign_Center)
-					[ Cell(C.Ram, false, true, C.bRamWarn) ]
+					[ BodyCell(C.Ram, false, true, C.bRamWarn) ]
 					+ SHorizontalBox::Slot().FillWidth(FTryllMemoryTableColumns::Components[4].Weight).VAlign(VAlign_Center)
-					[ Cell(C.Vram, false, true) ]
+					[ BodyCell(C.Vram, false, true) ]
 				]
 			];
 		}

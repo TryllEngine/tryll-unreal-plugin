@@ -7,10 +7,14 @@
 #include "Welcome/STryllHelpPanel.h"
 #include "Welcome/TryllCommunityLinks.h"
 #include "Welcome/TryllCommunityWidgets.h"
+#include "Welcome/TryllServerInstaller.h"
 #include "Welcome/TryllWelcomeStartup.h"
+#include "Welcome/TryllWelcomeSurvey.h"
 #include "TryllEditorUiContract.h"
 #include "TryllLicence.h"
+#include "TryllModelManagerPresentation.h"
 #include "TryllRuntimeSettings.h"
+#include "TryllServerCache.h"
 #include "TryllSubsystem.h"
 #include "UI/TryllEditorStyle.h"
 
@@ -42,6 +46,8 @@ const TCHAR* const TagRead = TEXT("Tryll.Welcome.LicenceRead");
 const TCHAR* const TagLocalCopy = TEXT("Tryll.Welcome.LicenceLocalCopy");
 const TCHAR* const TagTelemetry = TEXT("Tryll.Welcome.Telemetry");
 const TCHAR* const TagOpenHelp = TEXT("Tryll.Welcome.OpenHelp");
+const TCHAR* const TagSurveySend = TEXT("Tryll.Welcome.SurveySend");
+const TCHAR* const TagSurveySkip = TEXT("Tryll.Welcome.SurveySkip");
 
 // Status markers: ASCII, never colour alone (editor-window-checklist "Theme").
 const TCHAR* const MarkDone = TEXT("* ");
@@ -217,6 +223,14 @@ STryllWelcomePanel::FState STryllWelcomePanel::ReadState() const
 	Next.bAccepted = FTryllLicence::IsAccepted();
 	Next.bHasLicenceFile = FTryllLicence::HasLicenceFile();
 	Next.Server = ServerCardFor(Next.bAccepted, Next.bAccepted && IsServerExeFound());
+	Next.Survey = FTryllWelcomeSurvey::GetState();
+	if (FTryllServerInstaller::IsSupported())
+	{
+		// Rebuild as the download advances (the panel polls once a second).
+		Next.Install = FTryllServerInstaller::IsInstalling() ? FString(TEXT("installing"))
+			: FTryllServerInstaller::IsBusy() ? FString::FromInt(FMath::RoundToInt(FTryllServerInstaller::Progress() * 100.0f))
+			: FTryllServerInstaller::LastError();
+	}
 	return Next;
 }
 
@@ -256,6 +270,11 @@ void STryllWelcomePanel::RebuildBody()
 	Add(BuildSetupHeader(), 6.0f);
 	Add(BuildLicenceStep(), 10.0f);
 	Add(BuildServerStep(), 10.0f);
+	// Not a numbered step and not in "N of 2 done"; it never blocks the setup.
+	if (const TSharedPtr<SWidget> Survey = BuildSurvey())
+	{
+		Add(Survey.ToSharedRef(), 10.0f);
+	}
 	Add(BuildCommunity(), 8.0f);
 	Add(BuildFooter(), 0.0f);
 }
@@ -428,15 +447,33 @@ TSharedRef<SWidget> STryllWelcomePanel::BuildServerStep()
 {
 	using namespace TryllWelcomePanelPrivate;
 	FLinearColor Color = FTryllEditorStyle::Dim;
+	TSharedPtr<SWidget> Download;
 	switch (State.Server)
 	{
 	case EServerCard::Bundled:
+	{
 		ServerStatusText = FString(MarkDone) + FTryllEditorUiContract::WelcomeServerBundled;
 		Color = FTryllEditorStyle::ColOk;
+		// Mac: a server from the per-user cache, not the plugin, says so.
+		FString Version;
+		FString Variant;
+		if (FTryllServerInstaller::IsSupported() && !DebugServerFound.IsSet()
+			&& UTryllSubsystem::GetAvailableServerVariants().Num() == 0
+			&& !FTryllServerCache::FindInstalledExeForPlugin(&Version, &Variant).IsEmpty())
+		{
+			ServerStatusText = FString(MarkDone) + FString(FTryllEditorUiContract::WelcomeServerInstalled)
+				.Replace(TEXT("{version}"), *Version)
+				.Replace(TEXT("{variant}"), *Variant);
+		}
 		break;
+	}
 	case EServerCard::NotFound:
 		ServerStatusText = FString(MarkOpen) + FTryllEditorUiContract::WelcomeServerNotFound;
 		Color = FTryllEditorStyle::ColWarn;
+		if (!DebugServerFound.IsSet())
+		{
+			Download = BuildServerDownload(ServerStatusText, Color);
+		}
 		break;
 	default:
 		// A server on disk starts only after the licence is accepted.
@@ -444,13 +481,170 @@ TSharedRef<SWidget> STryllWelcomePanel::BuildServerStep()
 		break;
 	}
 	const bool bReady = State.Server == EServerCard::Bundled;
+	TSharedRef<SVerticalBox> Content = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 6.0f)
+		[
+			Paragraph(ServerStatusText, Color)
+		];
+	if (Download.IsValid())
+	{
+		Content->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 6.0f)[ Download.ToSharedRef() ];
+	}
 	return StepCard(2, FTryllEditorUiContract::WelcomeServerHeader, bReady,
 		bReady ? FTryllEditorUiContract::WelcomeStepDone : FTryllEditorUiContract::WelcomeStepRequired,
 		bReady ? ETone::Ok : ETone::Warn,
-		SNew(SBox).Padding(FMargin(0.0f, 0.0f, 0.0f, 6.0f))
+		Content);
+}
+
+TSharedPtr<SWidget> STryllWelcomePanel::BuildServerDownload(FString& OutStatus, FLinearColor& OutColor)
+{
+	using namespace TryllWelcomePanelPrivate;
+	if (!FTryllServerInstaller::IsSupported())
+	{
+		return nullptr;
+	}
+	const TOptional<FTryllServerPin> Pin = FTryllServerPin::LoadForPlugin();
+	if (!Pin.IsSet())
+	{
+		return nullptr; // development checkout: keep the "add the server" text
+	}
+	const FTryllServerPin::FVariant* Variant = Pin->FindForPlatform(FTryllServerCache::HostPlatform());
+	if (Variant == nullptr)
+	{
+		OutStatus = FString(MarkOpen) + FTryllEditorUiContract::WelcomeServerNoPin;
+		return nullptr;
+	}
+
+	TWeakPtr<STryllWelcomePanel> Weak = SharedThis(this);
+	TSharedRef<SWrapBox> Actions = Row();
+	if (FTryllServerInstaller::IsBusy())
+	{
+		OutColor = FTryllEditorStyle::Dim;
+		OutStatus = FString(MarkOpen) + (FTryllServerInstaller::IsInstalling()
+			? FString(FTryllEditorUiContract::WelcomeInstalling)
+			: FString(FTryllEditorUiContract::WelcomeDownloading).Replace(TEXT("{percent}"),
+				*FString::FromInt(FMath::RoundToInt(FTryllServerInstaller::Progress() * 100.0f))));
+		if (!FTryllServerInstaller::IsInstalling())
+		{
+			Actions->AddSlot().VAlign(VAlign_Center)
+			[
+				SecondaryButton(FTryllEditorUiContract::WelcomeCancel, []() { FTryllServerInstaller::Cancel(); })
+			];
+		}
+		return Actions;
+	}
+
+	OutStatus = FString(MarkOpen) + FTryllEditorUiContract::WelcomeServerMissing;
+	if (!FTryllServerInstaller::LastError().IsEmpty())
+	{
+		OutStatus += TEXT(" ") + FString(FTryllEditorUiContract::WelcomeInstallFailed)
+			.Replace(TEXT("{reason}"), *FTryllServerInstaller::LastError());
+		OutColor = FTryllEditorStyle::ColErr;
+	}
+	const FString Label = FString(FTryllEditorUiContract::WelcomeDownloadLite)
+		.Replace(TEXT("{size}"), *FTryllModelManagerPresentation::FmtDecimalBytes(Variant->Size));
+	Actions->AddSlot().VAlign(VAlign_Center)
+	[
+		PrimaryButton(*Label, [Weak]()
+		{
+			FTryllServerInstaller::Start([Weak](bool /*bOk*/, const FString& /*Message*/)
+			{
+				if (TSharedPtr<STryllWelcomePanel> Self = Weak.Pin())
+				{
+					Self->Refresh(/*bForce=*/true);
+				}
+			});
+			if (TSharedPtr<STryllWelcomePanel> Self = Weak.Pin())
+			{
+				Self->Refresh(/*bForce=*/true);
+			}
+		})
+	];
+	return Actions;
+}
+
+TSharedPtr<SWidget> STryllWelcomePanel::BuildSurvey()
+{
+	using namespace TryllWelcomePanelPrivate;
+	SurveySendButton.Reset();
+	SurveyOptionCount = 0;
+	bSurveyShown = FTryllWelcomeSurvey::ShouldShow(State.bAccepted, State.Survey);
+	// After Send: the thanks line in the card's place, in the status style the licence card uses.
+	bSurveyThanksShown = !bSurveyShown && bSurveyThanks && State.bAccepted;
+	if (bSurveyThanksShown)
+	{
+		return Paragraph(FString(MarkDone) + FTryllEditorUiContract::WelcomeSurveyThanks, FTryllEditorStyle::ColOk);
+	}
+	if (!bSurveyShown)
+	{
+		return nullptr;
+	}
+
+	TWeakPtr<STryllWelcomePanel> Weak = SharedThis(this);
+	TSharedRef<SVerticalBox> Content = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 2.0f)
 		[
-			Paragraph(ServerStatusText, Color)
-		]);
+			SNew(STextBlock)
+			.Text(ContractText(FTryllEditorUiContract::WelcomeSurveyQuestion))
+			.ColorAndOpacity(FSlateColor(FTryllEditorStyle::Txt))
+			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 10))
+			.AutoWrapText(true)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 6.0f)
+		[
+			Paragraph(FTryllEditorUiContract::WelcomeSurveyNote, FTryllEditorStyle::Dim)
+		];
+
+	// Single choice, no free text (not even for Other).
+	for (const FTryllWelcomeSurvey::FSource& Source : FTryllWelcomeSurvey::Sources())
+	{
+		const FString Id = Source.Id;
+		Content->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 2.0f)
+		[
+			SNew(SCheckBox)
+			.Style(FAppStyle::Get(), "RadioButton")
+			.IsChecked_Lambda([Weak, Id]()
+			{
+				const TSharedPtr<STryllWelcomePanel> Self = Weak.Pin();
+				return Self.IsValid() && Self->SurveyChoice == Id ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+			})
+			.OnCheckStateChanged_Lambda([Weak, Id](ECheckBoxState NewState)
+			{
+				const TSharedPtr<STryllWelcomePanel> Self = Weak.Pin();
+				if (Self.IsValid() && NewState == ECheckBoxState::Checked)
+				{
+					Self->SurveyChoice = Id;
+				}
+			})
+			[
+				Paragraph(Source.Label, FTryllEditorStyle::Txt)
+			]
+		];
+		++SurveyOptionCount;
+	}
+
+	TSharedRef<SWidget> Send = PrimaryButton(FTryllEditorUiContract::WelcomeSurveySend,
+		[Weak]() { if (TSharedPtr<STryllWelcomePanel> Self = Weak.Pin()) { Self->OnSurveySend(); } },
+		TagSurveySend);
+	// Disabled until an option is chosen; Skip is always enabled.
+	Send->SetEnabled(TAttribute<bool>::CreateLambda([Weak]()
+	{
+		const TSharedPtr<STryllWelcomePanel> Self = Weak.Pin();
+		return Self.IsValid() && Self->CanSendSurvey();
+	}));
+	SurveySendButton = Send;
+
+	TSharedRef<SWrapBox> Actions = Row();
+	Actions->AddSlot().VAlign(VAlign_Center)[ Send ];
+	Actions->AddSlot().VAlign(VAlign_Center)
+	[
+		LinkButton(FTryllEditorUiContract::WelcomeSurveySkip,
+			[Weak]() { if (TSharedPtr<STryllWelcomePanel> Self = Weak.Pin()) { Self->OnSurveySkip(); } },
+			TagSurveySkip)
+	];
+	Content->AddSlot().AutoHeight().Padding(0.0f, 6.0f, 0.0f, 2.0f)[ Actions ];
+
+	return Card(FTryllEditorUiContract::WelcomeSurveyHeader, Content);
 }
 
 TSharedRef<SWidget> STryllWelcomePanel::BuildCommunity()
@@ -532,4 +726,27 @@ void STryllWelcomePanel::OnOpenTelemetry()
 {
 	// The online telemetry page: what the server sends and why.
 	FTryllCommunityLinks::OpenUrl(FTryllCommunityLinks::Telemetry);
+}
+
+bool STryllWelcomePanel::CanSendSurvey() const
+{
+	return FTryllWelcomeSurvey::IsKnownSource(SurveyChoice);
+}
+
+void STryllWelcomePanel::OnSurveySend()
+{
+	// Send stays disabled without a choice; a click that slips through does nothing.
+	if (!FTryllWelcomeSurvey::Answer(SurveyChoice))
+	{
+		return;
+	}
+	bSurveyThanks = true;
+	Refresh(/*bForce=*/true);
+}
+
+void STryllWelcomePanel::OnSurveySkip()
+{
+	FTryllWelcomeSurvey::Skip();
+	bSurveyThanks = false;
+	Refresh(/*bForce=*/true);
 }

@@ -7,6 +7,7 @@
 #include "TryllClientModule.h"
 #include "TryllEditorBridge.h"
 #include "TryllModelManifest.h"
+#include "TryllPathUtil.h"
 #include "TryllSubsystem.h"
 
 #include "Engine/Engine.h"
@@ -19,6 +20,16 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
+
+FString UTryllRuntimeSettings::LlamaCppBackendCliValue() const
+{
+#if PLATFORM_MAC
+	// The Mac server has no Vulkan or CUDA; auto means Metal there.
+	return TEXT("auto");
+#else
+	return LlamaCppBackend == ETryllLlamaCppBackend::Auto ? TEXT("auto") : TEXT("vulkan");
+#endif
+}
 
 void UTryllRuntimeSettings::RelaunchRunningServer(const FString& Reason)
 {
@@ -199,12 +210,38 @@ FString UTryllRuntimeSettings::ResolveSaveDataFolderForLaunch() const
 {
 	if (!SaveDataFolder.IsEmpty())
 	{
-		return ResolveStorageDataFolderForServer(SaveDataFolder);
+		const FString Resolved = ResolveStorageDataFolderForServer(SaveDataFolder);
+#if PLATFORM_MAC && !WITH_EDITOR
+		// A packaged Mac game's ProjectDir is <Game>.app/Contents/UE/<Project>/.
+		// Writing there breaks the bundle's code signature (and fails on a
+		// translocated, read-only copy), so a save folder inside the .app moves
+		// to the writable Saved folder (WritableSavedDir), under Tryll/<same relative path>.
+		const FString ProjectFull = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+		const int32 AppIndex = ProjectFull.Find(TEXT(".app/"), ESearchCase::IgnoreCase);
+		if (AppIndex != INDEX_NONE)
+		{
+			const FString BundleRoot = ProjectFull.Left(AppIndex + 4);
+			if (FPaths::IsUnderDirectory(Resolved, BundleRoot))
+			{
+				FString Moved = Tryll::Client::WritableSavedDir() / TEXT("Tryll");
+				if (FPaths::IsRelative(SaveDataFolder))
+				{
+					Moved = Moved / SaveDataFolder;
+				}
+				Moved = FPaths::ConvertRelativePathToFull(Moved);
+				UE_LOG(LogTryll, Warning,
+					TEXT("[Tryll] Save folder '%s' is inside the signed app bundle; using '%s' instead."),
+					*Resolved, *Moved);
+				return Moved;
+			}
+		}
+#endif
+		return Resolved;
 	}
 #if WITH_EDITOR
 	return FString();
 #else
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
+	return Tryll::Client::WritableSavedDir();
 #endif
 }
 
@@ -270,6 +307,187 @@ FString UTryllRuntimeSettings::ResolveStorageDataFolderForServer(const FString& 
 	return FPaths::ConvertRelativePathToFull(ConfiguredFolder);
 }
 
+const TCHAR* const UTryllRuntimeSettings::LingotionLicenceConfigSection = TEXT("Tryll.Lingotion");
+const TCHAR* const UTryllRuntimeSettings::LingotionLicenceConfigKey     = TEXT("LicenceKey");
+
+FString UTryllRuntimeSettings::ResolveLingotionFolderForLaunch() const
+{
+	FString Folder;
+	if (!bEnableLingotion || !NormalizeLingotionFolder(LingotionFolder, Folder))
+	{
+		return FString();
+	}
+	return Folder;
+}
+
+#if WITH_EDITOR
+namespace
+{
+/** Config/DefaultEditor.ini: committed with the project, never staged into a game. */
+FString LingotionLicenceIniPath()
+{
+	return FConfigCacheIni::NormalizeConfigIniPath(FPaths::ProjectConfigDir() / TEXT("DefaultEditor.ini"));
+}
+} // namespace
+
+FString UTryllRuntimeSettings::ReadLingotionLicenceKeyFromConfig()
+{
+	FConfigFile File;
+	File.Read(LingotionLicenceIniPath());
+	FString Key;
+	File.GetString(LingotionLicenceConfigSection, LingotionLicenceConfigKey, Key);
+	return Key.TrimStartAndEnd();
+}
+
+void UTryllRuntimeSettings::WriteLingotionLicenceKeyToConfig(const FString& Key)
+{
+	const FString Path = LingotionLicenceIniPath();
+	FConfigFile File;
+	File.Read(Path);
+	File.SetString(LingotionLicenceConfigSection, LingotionLicenceConfigKey, *Key.TrimStartAndEnd());
+	File.Dirty = true;
+	File.Write(Path);
+}
+
+void UTryllRuntimeSettings::PostInitProperties()
+{
+	Super::PostInitProperties();
+	if (HasAnyFlags(RF_ClassDefaultObject))
+	{
+		LingotionLicenceKey = ReadLingotionLicenceKeyFromConfig();
+	}
+}
+
+void UTryllRuntimeSettings::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+	const FName Changed = PropertyChangedEvent.GetMemberPropertyName();
+	if (Changed == GET_MEMBER_NAME_CHECKED(UTryllRuntimeSettings, LingotionLicenceKey))
+	{
+		LingotionLicenceKey.TrimStartAndEndInline();
+		WriteLingotionLicenceKeyToConfig(LingotionLicenceKey);
+		if (bEnableLingotion)
+		{
+			RelaunchRunningServer(TEXT("Lingotion licence key changed"));
+		}
+		return;
+	}
+	if (Changed == GET_MEMBER_NAME_CHECKED(UTryllRuntimeSettings, LingotionFolder))
+	{
+		FString Normalized;
+		if (NormalizeLingotionFolder(LingotionFolder, Normalized) && !Normalized.IsEmpty())
+		{
+			LingotionFolder = Normalized;
+		}
+		else
+		{
+			UE_LOG(LogTryll, Error,
+				TEXT("[Tryll] Lingotion folder '%s' must be a relative folder inside the storage root "
+				     "(not empty, no drive letter, no '..', not under models/)."),
+				*LingotionFolder);
+		}
+	}
+	if (Changed == GET_MEMBER_NAME_CHECKED(UTryllRuntimeSettings, LingotionFolder)
+		|| Changed == GET_MEMBER_NAME_CHECKED(UTryllRuntimeSettings, bEnableLingotion))
+	{
+		TryUpdateDefaultConfigFile();
+		RelaunchRunningServer(TEXT("Lingotion setting changed"));
+		return;
+	}
+	// The storage root is process-wide (--storage-root), and the Lingotion folder,
+	// voices and knowledge bases are relative to it: a warm server must restart
+	// on the new root, as Unity's settings page does. TryLaunch compares the root,
+	// so this relaunches only when it really changed.
+	if (Changed == GET_MEMBER_NAME_CHECKED(UTryllRuntimeSettings, StorageDataFolder))
+	{
+		StorageDataFolder.TrimStartAndEndInline();
+		TryUpdateDefaultConfigFile();
+		RelaunchRunningServer(TEXT("Storage data folder changed"));
+	}
+}
+#endif
+
+bool UTryllRuntimeSettings::NormalizeLingotionFolder(const FString& Value, FString& OutRelative)
+{
+	FString Trimmed = Value.TrimStartAndEnd().Replace(TEXT("\\"), TEXT("/"));
+	while (Trimmed.StartsWith(TEXT("/")))
+	{
+		Trimmed.RightChopInline(1);
+	}
+	while (Trimmed.EndsWith(TEXT("/")))
+	{
+		Trimmed.LeftChopInline(1);
+	}
+	OutRelative.Reset();
+	if (Trimmed.IsEmpty())
+	{
+		return true;
+	}
+	if (Trimmed.Contains(TEXT(":")) || !FPaths::IsRelative(Trimmed))
+	{
+		return false;
+	}
+	TArray<FString> Parts;
+	Trimmed.ParseIntoArray(Parts, TEXT("/"), /*InCullEmpty=*/false);
+	for (const FString& Part : Parts)
+	{
+		if (Part.IsEmpty() || Part == TEXT(".") || Part == TEXT(".."))
+		{
+			return false;
+		}
+	}
+	// models/ holds downloaded models and is not staged as-is.
+	if (Parts[0].Equals(TEXT("models"), ESearchCase::IgnoreCase))
+	{
+		return false;
+	}
+	OutRelative = Trimmed;
+	return true;
+}
+
+bool UTryllRuntimeSettings::TryLingotionFolderFromPicked(
+	const FString& StorageRoot, const FString& Picked, FString& OutRelative, FString& OutError)
+{
+	OutRelative.Reset();
+	OutError.Reset();
+	if (StorageRoot.TrimStartAndEnd().IsEmpty() || Picked.TrimStartAndEnd().IsEmpty())
+	{
+		OutError = TEXT("No folder was picked.");
+		return false;
+	}
+	auto Clean = [](const FString& Path)
+	{
+		FString Full = FPaths::ConvertRelativePathToFull(Path);
+		FPaths::NormalizeDirectoryName(Full);
+		Full.ReplaceInline(TEXT("\\"), TEXT("/"));
+		while (Full.EndsWith(TEXT("/")))
+		{
+			Full.LeftChopInline(1);
+		}
+		return Full;
+	};
+	const FString Root = Clean(StorageRoot);
+	const FString Full = Clean(Picked);
+	if (Full.Equals(Root, ESearchCase::IgnoreCase))
+	{
+		OutError = TEXT("Pick a folder inside the storage root, not the storage root itself.");
+		return false;
+	}
+	if (!Full.StartsWith(Root + TEXT("/"), ESearchCase::IgnoreCase))
+	{
+		OutError = FString::Printf(TEXT("Pick a folder inside the storage root (%s)."), *Root);
+		return false;
+	}
+	FString Normalized;
+	if (!NormalizeLingotionFolder(Full.RightChop(Root.Len() + 1), Normalized) || Normalized.IsEmpty())
+	{
+		OutError = TEXT("The Lingotion folder cannot be under models/: that folder holds downloaded models.");
+		return false;
+	}
+	OutRelative = Normalized;
+	return true;
+}
+
 bool UTryllRuntimeSettings::IsStorageUnderContent(const FString& ConfiguredFolder)
 {
 	if (ConfiguredFolder.IsEmpty())
@@ -296,7 +514,8 @@ bool UTryllRuntimeSettings::IsStorageUnderContent(const FString& ConfiguredFolde
 		return false;
 	}
 
-#if PLATFORM_WINDOWS
+#if PLATFORM_WINDOWS || PLATFORM_MAC
+	// Both default file systems (NTFS, APFS) ignore case.
 	return Resolved.Equals(ContentRoot, ESearchCase::IgnoreCase)
 		|| Resolved.StartsWith(ContentPrefix, ESearchCase::IgnoreCase);
 #else
@@ -331,7 +550,7 @@ bool UTryllRuntimeSettings::MoveStorageToTryllStorage(FString& OutError)
 
 	const FString SrcNorm = ToSlash(SrcAbs);
 	const FString DestNorm = ToSlash(DestAbs);
-#if PLATFORM_WINDOWS
+#if PLATFORM_WINDOWS || PLATFORM_MAC
 	const bool bAlreadyThere = SrcNorm.Equals(DestNorm, ESearchCase::IgnoreCase);
 #else
 	const bool bAlreadyThere = SrcNorm.Equals(DestNorm);
@@ -449,7 +668,7 @@ bool UTryllRuntimeSettings::MakePathRelativeToStorageRoot(
 		RootNorm += TEXT("/");
 	}
 
-#if PLATFORM_WINDOWS
+#if PLATFORM_WINDOWS || PLATFORM_MAC
 	const bool bUnderRoot = FileNorm.StartsWith(RootNorm, ESearchCase::IgnoreCase);
 #else
 	const bool bUnderRoot = FileNorm.StartsWith(RootNorm);

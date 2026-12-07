@@ -77,7 +77,10 @@ namespace
 		EDataValidationResult Result = EDataValidationResult::Valid;
 		for (const FTryllWorkflowModelViolation& V : Violations)
 		{
-			Context.AddError(FText::FromString(V.ToString(AssetLabel)));
+			Context.AddError(FText::FromString(FString::Printf(
+				TEXT("[Tryll] Workflow references a non-Production model: %s. ")
+				TEXT("Mark it Production in the Model Manager, or remove the reference."),
+				*V.ToString(AssetLabel))));
 			Result = EDataValidationResult::Invalid;
 		}
 

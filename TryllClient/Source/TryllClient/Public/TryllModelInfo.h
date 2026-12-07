@@ -65,6 +65,16 @@ struct TRYLLCLIENT_API FTryllTtsInlineTag
 	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models") FString Verification;
 };
 
+/** One emotion a TTS model accepts (Lingotion). Guide describes it for the author. */
+USTRUCT(BlueprintType)
+struct TRYLLCLIENT_API FTryllTtsEmotion
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models") FString Name;
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models") FString Guide;
+};
+
 /** Structured TTS capabilities advertised by the catalog. */
 USTRUCT(BlueprintType)
 struct TRYLLCLIENT_API FTryllTtsCapabilities
@@ -82,6 +92,10 @@ struct TRYLLCLIENT_API FTryllTtsCapabilities
 	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models") bool bExpressiveness = false;
 	/** Number of speaker ids the model accepts (Speaker Id must be below it); 0 = not declared. */
 	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models") int32 NumSpeakers = 0;
+	/** Accepts the voice profile's Loudness and a delivery mode's Loudness Scale (Lingotion). */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models") bool bLoudness = false;
+	/** Emotions a delivery mode may name; empty = no emotion control. */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models") TArray<FTryllTtsEmotion> Emotions;
 };
 
 /** Recommended sampling parameters for a model, mirroring the server's default_sampling. */
@@ -197,4 +211,66 @@ struct TRYLLCLIENT_API FTryllModelInfo
 	/** Catalog TTS capabilities; valid only when bHasTtsCapabilities. */
 	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models")
 	FTryllTtsCapabilities TtsCapabilities;
+
+	/**
+	 * In-process provider that registered the model: "lingotion" for a voice
+	 * imported from a .lingotion pack, empty for catalog models. A provider model
+	 * is not downloadable; it is registered in the model manifest like any model.
+	 * Delete it with RequestDeleteModel.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models")
+	FString Provider;
+
+	/**
+	 * Provider models: bytes of every file the model needs, shared files included
+	 * (Lingotion: the voice plus its language module). SizeBytes then counts only
+	 * the files no other model uses. 0 for catalog models.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Models")
+	int64 FootprintBytes = 0;
+
+	/** True for a Lingotion voice (Provider == "lingotion"). */
+	bool IsLingotionVoice() const { return Provider == TEXT("lingotion"); }
+};
+
+/** Result of the server's Lingotion licence check. Mirrors messages.fbs. */
+UENUM(BlueprintType)
+enum class ETryllLingotionLicenceStatus : uint8
+{
+	/** No key set, or the check does not run (Client Prod). */
+	NotSet  = 0,
+	Pending = 1,
+	Valid   = 2,
+	/** Lingotion's portal rejected the key. */
+	Invalid = 3,
+	/** No answer from the portal. Never blocks anything. */
+	Unknown = 4,
+};
+
+/** Whether Lingotion voices are available on the server, and the licence status. */
+USTRUCT(BlueprintType)
+struct TRYLLCLIENT_API FTryllLingotionStatus
+{
+	GENERATED_BODY()
+
+	/** The project set a Lingotion folder. */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Lingotion")
+	bool bEnabled = false;
+
+	/** Enabled, built in and loaded: importing is possible. */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Lingotion")
+	bool bAvailable = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Lingotion")
+	FString UnavailableReason;
+
+	/** Absolute Lingotion folder on the server's machine. */
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Lingotion")
+	FString Folder;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Lingotion")
+	ETryllLingotionLicenceStatus Licence = ETryllLingotionLicenceStatus::NotSet;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Tryll|Lingotion")
+	int32 VoiceCount = 0;
 };

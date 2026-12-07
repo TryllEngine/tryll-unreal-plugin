@@ -11,7 +11,7 @@
 /**
  * Headless Dialog Lab for CI (Unity: TryllDialogLabBatch.Run):
  *
- *   UnrealEditor-Cmd.exe <project>.uproject -run=TryllDialogLab -tryllLabConfig=<run.json>
+ *   UnrealEditor-Cmd.exe <project>.uproject -run=TryllClientEditor.TryllDialogLab -tryllLabConfig=<run.json>
  *     -nullrhi -unattended
  *
  * Exit code 0 = thresholds met, 1 = a threshold missed, 2 = the run itself failed. Results go to

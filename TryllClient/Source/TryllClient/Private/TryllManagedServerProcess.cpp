@@ -11,19 +11,47 @@
 #include "HAL/PlatformFileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformProcess.h"
+#include "TryllPathUtil.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
+#include "Misc/SecureHash.h"
 #include "Sockets.h"
 #include "SocketSubsystem.h"
 
+#if PLATFORM_MAC
+#include <signal.h>
+#include <sys/stat.h>
+#endif
+
 namespace
 {
+#if PLATFORM_MAC
+// Zip extraction and copies can drop the exec bit; restore it before a spawn.
+void EnsureExecutable(const FString& Path)
+{
+	const FTCHARToUTF8 Utf8(*Path);
+	struct stat Info;
+	if (::stat(Utf8.Get(), &Info) == 0 && (Info.st_mode & S_IXUSR) == 0)
+	{
+		::chmod(Utf8.Get(), static_cast<mode_t>((Info.st_mode & 07777) | S_IXUSR | S_IXGRP | S_IXOTH));
+	}
+}
+#endif
+
 // Process exit code the server returns when it cannot bind its listen port because the
 // address is already in use (EADDRINUSE). Must match Tryll::ServerExitPortInUse in
 // tryll/common/include/tryll/Protocol.h. Lets the caller distinguish a bind collision
 // (worth retrying on a fresh port) from any other early exit.
 constexpr int32 ServerExitPortInUse = 3;
+
+#if PLATFORM_MAC
+// Stands in for the exit code of a process a signal killed (dyld abort, crash, bad code
+// signature): GetProcReturnCode returns false for it on macOS. Real exit statuses there
+// are 0-255, so -1 cannot collide. Windows always has an exit code, and -1 is a valid one.
+constexpr int32 NoExitCode = -1;
+#endif
 
 const TCHAR* TelemetryLevelToken(ETryllTelemetryLevel Level)
 {
@@ -54,7 +82,12 @@ bool WaitForTcpReady(
 		if (!FPlatformProcess::IsProcRunning(Proc))
 		{
 			bOutExited = true;
-			FPlatformProcess::GetProcReturnCode(Proc, &OutReturnCode);
+			if (!FPlatformProcess::GetProcReturnCode(Proc, &OutReturnCode))
+			{
+#if PLATFORM_MAC
+				OutReturnCode = NoExitCode;
+#endif
+			}
 			return false;
 		}
 
@@ -81,7 +114,12 @@ bool WaitForTcpReady(
 					if (!FPlatformProcess::IsProcRunning(Proc))
 					{
 						bOutExited = true;
-						FPlatformProcess::GetProcReturnCode(Proc, &OutReturnCode);
+						if (!FPlatformProcess::GetProcReturnCode(Proc, &OutReturnCode))
+						{
+#if PLATFORM_MAC
+							OutReturnCode = NoExitCode;
+#endif
+						}
 						return false;
 					}
 					return true;
@@ -95,9 +133,49 @@ bool WaitForTcpReady(
 }
 } // namespace
 
+#if PLATFORM_WINDOWS
+const TCHAR* const FTryllManagedServerProcess::ServerExeName = TEXT("tryll_server.exe");
+#else
+const TCHAR* const FTryllManagedServerProcess::ServerExeName = TEXT("tryll_server");
+#endif
 const TCHAR* const FTryllManagedServerProcess::ServerModeEnvVar = TEXT("TRYLL_SERVER_MODE");
 const TCHAR* const FTryllManagedServerProcess::TryllDevMode     = TEXT("tryll-dev");
 const TCHAR* const FTryllManagedServerProcess::ClientDevMode    = TEXT("client-dev");
+const TCHAR* const FTryllManagedServerProcess::LingotionLicenceKeyEnvVar = TEXT("TRYLL_LINGOTION_LICENSE_KEY");
+
+FString FTryllManagedServerProcess::ReadLingotionLicenceKey()
+{
+#if WITH_EDITOR
+	// Only when Lingotion is enabled; the key lives in DefaultEditor.ini.
+	const UTryllRuntimeSettings* Settings = GetDefault<UTryllRuntimeSettings>();
+	if (!Settings || !Settings->bEnableLingotion)
+	{
+		return FString();
+	}
+	return UTryllRuntimeSettings::ReadLingotionLicenceKeyFromConfig();
+#else
+	return FString();
+#endif
+}
+
+FString FTryllManagedServerProcess::LingotionLaunchKey()
+{
+	const UTryllRuntimeSettings* Settings = GetDefault<UTryllRuntimeSettings>();
+	const FString Folder = Settings ? Settings->ResolveLingotionFolderForLaunch() : FString();
+	if (Folder.IsEmpty())
+	{
+		return FString();
+	}
+	const FString Key = ReadLingotionLicenceKey();
+	if (Key.IsEmpty())
+	{
+		return Folder;
+	}
+	FSHAHash Hash;
+	const FTCHARToUTF8 Utf8(*Key);
+	FSHA1::HashBuffer(Utf8.Get(), Utf8.Length(), Hash.Hash);
+	return Folder + TEXT("|") + Hash.ToString().Left(16);
+}
 FString FTryllManagedServerProcess::DeveloperModeOverride;
 
 FString FTryllManagedServerProcess::NormalizeLaunchMode(const FString& Value)
@@ -195,13 +273,17 @@ bool FTryllManagedServerProcess::Spawn(
 		StdoutRead = StdoutWrite = nullptr;
 	}
 
+#if PLATFORM_MAC
+	const FString Backend = LlamaCppBackend.IsEmpty() ? TEXT("auto") : LlamaCppBackend;
+#else
 	const FString Backend = LlamaCppBackend.IsEmpty() ? TEXT("vulkan") : LlamaCppBackend;
+#endif
 
 	const FString Mode = ResolveLaunchMode();
 	const UTryllRuntimeSettings* Settings = GetDefault<UTryllRuntimeSettings>();
 
 	FString Args = FString::Printf(
-		TEXT("--port %d --idle-shutdown-timeout %d --llama-backend %s --allow-absolute-save-paths --mode %s"),
+		TEXT("--port %d --idle-shutdown-timeout %d --llama-backend %s --allow-absolute-save-paths --mode %s --launcher unreal"),
 		Port, IdleShutdownTimeoutSeconds, *Backend, *Mode);
 	if (Mode == TryllDevMode)
 	{
@@ -217,7 +299,7 @@ bool FTryllManagedServerProcess::Spawn(
 	if (Mode == TEXT("client-prod"))
 	{
 		const FString LogDir = FPaths::ConvertRelativePathToFull(
-			FPaths::ProjectSavedDir() / TEXT("Tryll") / TEXT("logs"));
+			Tryll::Client::WritableSavedDir() / TEXT("Tryll") / TEXT("logs"));
 		FPlatformFileManager::Get().GetPlatformFile().CreateDirectoryTree(*LogDir);
 		Args += FString::Printf(TEXT(" --log-dir \"%s\""), *LogDir);
 	}
@@ -275,6 +357,20 @@ bool FTryllManagedServerProcess::Spawn(
 		{
 			Args += FString::Printf(TEXT(" --user-models-path \"%s\""), *UserCatalog);
 		}
+
+		// Lingotion voices: a folder inside the storage root. Packaged games pass it
+		// too, because the folder is staged with TryllStorage.
+		const FString LingotionFolder = Settings->ResolveLingotionFolderForLaunch();
+		if (!LingotionFolder.IsEmpty())
+		{
+			Args += FString::Printf(TEXT(" --lingotion-dir \"%s\""), *LingotionFolder);
+		}
+		else if (Settings->bEnableLingotion)
+		{
+			UE_LOG(LogTryll, Warning,
+				TEXT("Lingotion folder '%s' is not a relative folder inside the storage root; Lingotion is off."),
+				*Settings->LingotionFolder);
+		}
 	}
 	{
 		const FString UserModelsDir = FPaths::ConvertRelativePathToFull(
@@ -322,10 +418,26 @@ bool FTryllManagedServerProcess::Spawn(
 		return false;
 	}
 
+#if PLATFORM_MAC
+	EnsureExecutable(LaunchExe);
+#endif
+
+	// The licence key reaches only an editor server, through the environment (a
+	// command line is visible to every local process). CreateProc has no per-child
+	// environment, so set it on this process just for the spawn, then restore.
+	const FString LingotionKey = ReadLingotionLicenceKey();
+	const FString PreviousLingotionKey = FPlatformMisc::GetEnvironmentVariable(LingotionLicenceKeyEnvVar);
+	FPlatformMisc::SetEnvironmentVar(LingotionLicenceKeyEnvVar, *LingotionKey);
+
+	// On Mac, CreateProc splits Args on spaces and rejoins "quoted" runs, so every
+	// path above is quoted. The server ignores SIGPIPE, so closing the read end in
+	// ReleaseHandle cannot kill a warm server there.
 	ServerProcess = FPlatformProcess::CreateProc(
 		*LaunchExe, *Args, true, true, true,
 		nullptr, 0, WorkDir.IsEmpty() ? nullptr : *WorkDir,
 		StdoutWrite, nullptr);
+
+	FPlatformMisc::SetEnvironmentVar(LingotionLicenceKeyEnvVar, *PreviousLingotionKey);
 
 	if (!ServerProcess.IsValid())
 	{
@@ -350,6 +462,17 @@ bool FTryllManagedServerProcess::Spawn(
 	if (!bReady && bExited)
 	{
 		bOutPortConflict = (ReturnCode == ServerExitPortInUse);
+#if PLATFORM_MAC
+		if (ReturnCode == NoExitCode)
+		{
+			OutError = FString::Printf(
+				TEXT("server process was killed by a signal (no exit code) before port %d opened. ")
+				TEXT("This is usually a missing library, a macOS older than 14, or an invalid ")
+				TEXT("code signature."), Port);
+			ReleaseHandle();
+			return false;
+		}
+#endif
 		OutError = FString::Printf(
 			TEXT("server process exited with code %d before port %d opened."), ReturnCode, Port);
 		ReleaseHandle();
@@ -407,7 +530,23 @@ void FTryllManagedServerProcess::TerminateAndRelease()
 {
 	if (ServerProcess.IsValid())
 	{
+#if PLATFORM_MAC
+		// TerminateProc is SIGTERM on macOS and returns at once. The server handles SIGTERM
+		// as a graceful shutdown and keeps its port for seconds, and a hung server ignores
+		// it. Kill and wait, as TerminateProcess does on Windows and the Unity package does.
+		if (FPlatformProcess::IsProcRunning(ServerProcess))
+		{
+			::kill(ServerProcess.Get(), SIGKILL);
+			const double Deadline = FPlatformTime::Seconds() + 3.0;
+			// IsProcRunning also reaps the child, so the port is free when this returns.
+			while (FPlatformProcess::IsProcRunning(ServerProcess) && FPlatformTime::Seconds() < Deadline)
+			{
+				FPlatformProcess::Sleep(0.005f);
+			}
+		}
+#else
 		FPlatformProcess::TerminateProc(ServerProcess);
+#endif
 	}
 	ReleaseHandle();
 }

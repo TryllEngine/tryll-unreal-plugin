@@ -27,6 +27,13 @@ public:
 	virtual bool OpenFileDialog(const void* ParentWindowHandle, const FString& Title,
 		const FString& DefaultPath, const FString& DefaultFile, const FString& FileTypes,
 		uint32 Flags, TArray<FString>& OutFilenames) = 0;
+
+	/** Folder picker. Not pure: a recorder that never picks a folder answers "cancelled". */
+	virtual bool OpenDirectoryDialog(const void* ParentWindowHandle, const FString& Title,
+		const FString& DefaultPath, FString& OutFolderName)
+	{
+		return false;
+	}
 };
 
 class FTryllEditorPrompts
@@ -42,6 +49,9 @@ public:
 	static bool OpenFileDialog(const void* ParentWindowHandle, const FString& Title,
 		const FString& DefaultPath, const FString& DefaultFile, const FString& FileTypes,
 		uint32 Flags, TArray<FString>& OutFilenames);
+
+	static bool OpenDirectoryDialog(const void* ParentWindowHandle, const FString& Title,
+		const FString& DefaultPath, FString& OutFolderName);
 
 	/** Test-only replacement; nullptr means the real dialogs. Not owned. */
 	static void SetOverrideForTests(ITryllEditorPrompts* Override);

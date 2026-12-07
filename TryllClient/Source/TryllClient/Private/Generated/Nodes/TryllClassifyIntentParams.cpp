@@ -16,7 +16,7 @@
 #include <string_view>
 namespace {
 static_assert(
-    std::string_view("b5fd85e0d11e") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
+    std::string_view("5dafbcb50908") == std::string_view(::Tryll::Generated::kCodegenFingerprint),
     "Tryll codegen inconsistent: this file was generated against a different fingerprint than "
     "CodegenFingerprint.gen.h. You likely ran a partial codegen subcommand. "
     "Run cmake --build in tryll/ or tryll_codegen.py all.");
@@ -40,6 +40,27 @@ flatbuffers::Offset<void> UTryllClassifyIntentParams::Pack(
     paramsT.diagnostic_topk = DiagnosticTopk;
     paramsT.found_exit = std::string(TCHAR_TO_UTF8(*FoundExit));
     paramsT.not_found_exit = std::string(TCHAR_TO_UTF8(*NotFoundExit));
+    paramsT.match_mode = static_cast<Tryll::IntentMatchMode>(static_cast<uint8>(MatchMode));
+    paramsT.margin = Margin;
+    paramsT.per_class_thresholds = bPerClassThresholds;
+    if (bOverrideClassField)
+        paramsT.class_field = std::string(TCHAR_TO_UTF8(*ClassField));
+    if (ClassThresholds.Num() > 0)
+    {
+        for (const FTryllClassifyIntentClassThreshold& Item : ClassThresholds)
+        {
+            auto SubT = std::make_unique<Tryll::NodeParams::ClassifyIntentClassThresholdT>();
+            SubT->name = std::string(TCHAR_TO_UTF8(*Item.Name));
+            SubT->threshold = Item.Threshold;
+            SubT->margin = Item.Margin;
+            SubT->probability_margin = Item.ProbabilityMargin;
+            paramsT.class_thresholds.push_back(std::move(SubT));
+        }
+    }
+    paramsT.unsure_exit = std::string(TCHAR_TO_UTF8(*UnsureExit));
+    if (bOverrideGateFilter)
+        paramsT.gate_filter = std::string(TCHAR_TO_UTF8(*GateFilter));
+    paramsT.probability_margin = ProbabilityMargin;
 
     OutType = NodeParams_ClassifyIntentParams;
     auto offset = ClassifyIntentParams::Pack(Fbb, &paramsT);

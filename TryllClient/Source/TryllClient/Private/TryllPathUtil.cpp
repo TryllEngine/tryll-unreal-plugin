@@ -4,11 +4,16 @@
 
 #include "TryllPathUtil.h"
 
+#include "HAL/PlatformProcess.h"
+#include "Misc/App.h"
 #include "Misc/Paths.h"
 
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include "Windows/WindowsHWrapper.h"
+#elif PLATFORM_MAC
+#include <limits.h>
+#include <stdlib.h>
 #endif
 
 namespace Tryll::Client
@@ -38,8 +43,30 @@ FString CanonicalizeExePath(const FString& InPath)
 			return Result;
 		}
 	}
+#elif PLATFORM_MAC
+	// realpath resolves every symlink (the .../TryllServer/Default dev link included).
+	char Resolved[PATH_MAX];
+	if (::realpath(TCHAR_TO_UTF8(*Full), Resolved) != nullptr)
+	{
+		return FString(UTF8_TO_TCHAR(Resolved));
+	}
 #endif
 	return Full;
+}
+
+FString WritableSavedDir()
+{
+	const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
+#if PLATFORM_MAC && !WITH_EDITOR
+	const FString ProjectFull = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+	const int32 AppIndex = ProjectFull.Find(TEXT(".app/"), ESearchCase::IgnoreCase);
+	if (AppIndex != INDEX_NONE && FPaths::IsUnderDirectory(Saved, ProjectFull.Left(AppIndex + 4)))
+	{
+		return FPaths::ConvertRelativePathToFull(
+			FPaths::Combine(FPlatformProcess::UserSettingsDir(), FApp::GetProjectName(), TEXT("Saved")));
+	}
+#endif
+	return Saved;
 }
 
 } // namespace Tryll::Client

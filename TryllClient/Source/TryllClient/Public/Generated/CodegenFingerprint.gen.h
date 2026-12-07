@@ -10,11 +10,11 @@
 #ifndef TRYLL_CODEGEN_FINGERPRINT_GEN_H
 #define TRYLL_CODEGEN_FINGERPRINT_GEN_H
 
-namespace Tryll::Generated::V_b5fd85e0d11e { struct Fingerprint {}; }
+namespace Tryll::Generated::V_5dafbcb50908 { struct Fingerprint {}; }
 
 namespace Tryll::Generated {
-inline constexpr const char* kCodegenFingerprint = "b5fd85e0d11e";
-static_assert(sizeof(V_b5fd85e0d11e::Fingerprint) >= 0,
+inline constexpr const char* kCodegenFingerprint = "5dafbcb50908";
+static_assert(sizeof(V_5dafbcb50908::Fingerprint) >= 0,
     "Tryll codegen out of date — run cmake --build in tryll/");
 } // namespace Tryll::Generated
 

@@ -58,6 +58,18 @@ struct TRYLLCLIENT_API FTryllDeliveryMode
 	/** Multiplies the profile speed while the mode is active. Must stay 1.0 on models without speed control. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice", meta = (ClampMin = "0.5", ClampMax = "2.0", UIMin = "0.5", UIMax = "2.0"))
 	float SpeedScale = 1.f;
+
+	/** Lingotion: one of the voice's emotions (Rage, Grief, ...). Intensity below 1 mixes it with the voice's neutral emotion. Empty = neutral delivery. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice")
+	FString Emotion;
+
+	/** Multiplies the profile loudness while the mode is active, 0.5-2.0. Must stay 1.0 on models without loudness control (every family except Lingotion). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice", meta = (ClampMin = "0.5", ClampMax = "2.0", UIMin = "0.5", UIMax = "2.0"))
+	float LoudnessScale = 1.f;
+
+	/** Least silence between two sentences while the mode is active, in ms at speed 1.0 (divided by the effective speed), 0-2000. -1 = use the profile's Sentence Gap. Every TTS family supports it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice", meta = (DisplayName = "Sentence Gap (ms)", ClampMin = "-1.0", ClampMax = "2000.0", UIMin = "-1.0", UIMax = "2000.0"))
+	float SentenceGapMs = -1.f;
 };
 
 /**
@@ -91,6 +103,14 @@ struct TRYLLCLIENT_API FTryllVoiceProfileData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice", meta = (ClampMin = "0.1", ClampMax = "3.0", UIMin = "0.1", UIMax = "3.0"))
 	float Speed = 1.f;
 
+	/** Output volume multiplier, 1.0 = native. Must stay 1.0 on models without loudness control (every family except Lingotion). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice", meta = (ClampMin = "0.1", ClampMax = "2.0", UIMin = "0.1", UIMax = "2.0"))
+	float Loudness = 1.f;
+
+	/** Least silence between two sentences, in ms at speed 1.0 (divided by the effective speed), 0-2000. The server pads only the shortfall after the model's own trailing silence. 0 = no padding. Every TTS family supports it; a delivery mode can override it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice", meta = (DisplayName = "Sentence Gap (ms)", ClampMin = "0.0", ClampMax = "2000.0", UIMin = "0.0", UIMax = "2000.0"))
+	float SentenceGapMs = 400.f;
+
 	/** Language for multilingual models that pick it per call. Empty = session locale, then the model default. Rejected on models with a fixed language. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tryll|Voice")
 	FString Lang;
@@ -118,6 +138,9 @@ struct TRYLLCLIENT_API FTryllVoiceProfileData
 	/** Fill the FlatBuffers object-API mirror. Storage paths are normalized like node file pickers. */
 	void ToWire(::Tryll::VoiceProfileT& Out) const;
 
+	/** Build from the wire form (tests, tooling). */
+	static FTryllVoiceProfileData FromWire(const ::Tryll::VoiceProfileT& Wire);
+
 	/** Names of the defined delivery modes. */
 	TArray<FString> GetModeNames() const;
 
@@ -140,6 +163,14 @@ struct TRYLLCLIENT_API FTryllVoiceProfileData
 	 * model's runtime capabilities.
 	 */
 	void ValidateAgainst(const FTryllTtsCapabilities& Caps, const FString& Context, TArray<FTryllWorkflowIssue>& OutIssues) const;
+
+	/**
+	 * The server's language check: an explicit Lang whose primary subtag ("en" of
+	 * "en-GB") is not among the model's declared languages fails agent creation.
+	 * DeclaredLanguages usually come from the model manifest (LanguagesOf); empty =
+	 * unknown, nothing is checked.
+	 */
+	void ValidateLanguage(const TArray<FString>& DeclaredLanguages, const FString& Context, TArray<FTryllWorkflowIssue>& OutIssues) const;
 
 	/** The built-in mode that is always available. */
 	static const TCHAR* NeutralMode;

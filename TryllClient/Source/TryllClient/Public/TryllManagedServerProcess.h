@@ -8,7 +8,7 @@
 #include "Containers/Ticker.h"
 
 /**
- * Plain (non-UObject) helper that spawns tryll_server.exe as a managed child,
+ * Plain (non-UObject) helper that spawns tryll_server as a managed child,
  * draining its stdout to the log until released. Shared by
  * UTryllEditorSubsystem and UTryllSubsystem's packaged-build path —
  * those differ in when/which port to spawn on, not in how.
@@ -21,6 +21,9 @@ public:
 
 	FTryllManagedServerProcess(const FTryllManagedServerProcess&) = delete;
 	FTryllManagedServerProcess& operator=(const FTryllManagedServerProcess&) = delete;
+
+	/** Server executable file name: tryll_server.exe on Windows, tryll_server elsewhere. */
+	static const TCHAR* const ServerExeName;
 
 	/** Environment variable: "tryll-dev" or "client-dev". Wins over the developer override. */
 	static const TCHAR* const ServerModeEnvVar;
@@ -35,6 +38,22 @@ public:
 	 * client-dev. tryll-dev spawns also pass --telemetry-level off.
 	 */
 	static FString ResolveLaunchMode();
+
+	/** Environment variable that carries the Lingotion licence key to an editor server. */
+	static const TCHAR* const LingotionLicenceKeyEnvVar;
+
+	/**
+	 * The project's Lingotion licence key (editor builds only; empty in a packaged
+	 * game). Read from DefaultEditor.ini, which is never staged.
+	 */
+	static FString ReadLingotionLicenceKey();
+
+	/**
+	 * What a running server must match for Lingotion: the folder, plus (editor
+	 * only) a hash of the licence key, so changing either restarts the server.
+	 * Never contains the key itself. Empty when Lingotion is off.
+	 */
+	static FString LingotionLaunchKey();
 
 	/**
 	 * Set by the monorepo-only editor developer menu (compiled only when

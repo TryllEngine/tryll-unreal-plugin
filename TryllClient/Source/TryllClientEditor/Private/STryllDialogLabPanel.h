@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Widgets/SCompoundWidget.h"
+#include "Widgets/Input/SComboBox.h"
 #include "UObject/StrongObjectPtr.h"
 
 #include "TryllEditorStatus.h"
@@ -225,6 +226,7 @@ private:
 	/** What the Dialog Script field holds: a Dialog Script or a Dialog Suite. */
 	TStrongObjectPtr<UObject> DialogSource;
 	TArray<TWeakObjectPtr<UTryllAgentComponent>> AgentCandidates;
+	TSharedPtr<SComboBox<TWeakObjectPtr<UTryllAgentComponent>>> DefaultAgentCombo;
 
 	FTryllDialogLabExperiment Experiment;
 

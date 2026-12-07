@@ -168,6 +168,16 @@ enum class ErrorCode : std::uint32_t
 	/// This deployment mode does not download or delete models. Client Prod
 	/// ships every model with the game and rejects both requests.
 	ModelManagementDisabled    = 6009,
+	/// Lingotion voices are not available on this server: the project set no
+	/// Lingotion folder, the server was built without Lingotion, or
+	/// thespeon.dll failed to load. The message says which.
+	LingotionUnavailable       = 6010,
+	/// Lingotion's library refused an import or delete (for example a damaged
+	/// or outdated .lingotion pack, or a file conflict). The message is its reason.
+	LingotionOperationFailed   = 6011,
+	/// The model is in use by an agent, so it cannot be deleted. Destroy the
+	/// agents that use it first.
+	ModelInUse                 = 6012,
 
 	// StringStorage
 	/// Requested StringStorage name is empty, malformed, or not found on destroy.

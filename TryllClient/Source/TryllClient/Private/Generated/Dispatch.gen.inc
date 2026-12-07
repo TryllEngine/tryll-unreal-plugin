@@ -134,6 +134,10 @@ TRYLL_MSG_RESP(LoadDialogResponse, OnIncomingLoadDialogResponse)
 TRYLL_MSG_STREAM(TtsVisemeFrame, OnIncomingTtsVisemeFrame)
 TRYLL_MSG_REQ(SetAgentVoiceRequest, OnSetAgentVoiceRequest)
 TRYLL_MSG_REQ(SetAgentDeliveryModeRequest, OnSetAgentDeliveryModeRequest)
+TRYLL_MSG_REQ(ImportLingotionPackRequest, OnImportLingotionPackRequest)
+TRYLL_MSG_RESP(ImportLingotionPackResponse, OnIncomingImportLingotionPackResponse)
+TRYLL_MSG_REQ(GetLingotionStatusRequest, OnGetLingotionStatusRequest)
+TRYLL_MSG_RESP(GetLingotionStatusResponse, OnIncomingGetLingotionStatusResponse)
 TRYLL_MSG_UNKNOWN()
 
 #undef TRYLL_MSG_REQ

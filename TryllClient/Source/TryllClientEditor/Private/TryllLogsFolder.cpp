@@ -13,10 +13,16 @@
 #include "Misc/App.h"
 #include "Misc/Paths.h"
 
+#include "TryllServerCache.h"
+
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <bcrypt.h>
 #include "Windows/HideWindowsPlatformTypes.h"
+#elif PLATFORM_MAC
+#include <CommonCrypto/CommonDigest.h>
+#include <limits.h>
+#include <stdlib.h>
 #endif
 
 DEFINE_LOG_CATEGORY_STATIC(LogTryllLogsFolder, Log, All);
@@ -38,7 +44,7 @@ namespace
 	}
 
 	// UE's FPlatformMisc::GetSHA256Signature has no Windows implementation (it asserts),
-	// so hash with the OS directly. The server, and so this folder, is Windows-only.
+	// so hash with the OS directly: BCrypt on Windows, CommonCrypto on Mac.
 	FString Sha256Hex(const FString& Text)
 	{
 		FString Hex;
@@ -58,6 +64,11 @@ namespace
 			::BCryptCloseAlgorithmProvider(Alg, 0);
 		if (bOk)
 			Hex = BytesToHex(Digest, sizeof(Digest)).ToLower();
+#elif PLATFORM_MAC
+		const FTCHARToUTF8 Utf8(*Text);
+		uint8 Digest[CC_SHA256_DIGEST_LENGTH] = {};
+		::CC_SHA256(Utf8.Get(), static_cast<CC_LONG>(Utf8.Length()), Digest);
+		Hex = BytesToHex(Digest, sizeof(Digest)).ToLower();
 #endif
 		return Hex;
 	}
@@ -90,12 +101,28 @@ namespace TryllLogsFolder
 
 	FString ProjectsDirectory()
 	{
+#if PLATFORM_MAC
+		// ~/Library/Application Support/Tryll, the server's app-data root.
+		return FTryllServerCache::AppDataRoot() / TEXT("projects");
+#else
 		return FPlatformMisc::GetEnvironmentVariable(TEXT("LOCALAPPDATA")) / TEXT("Tryll") / TEXT("projects");
+#endif
 	}
 
 	FString CanonicalProjectDir(const FString& Dir)
 	{
 		FString Text = FPaths::ConvertRelativePathToFull(Dir);
+#if PLATFORM_MAC
+		// The server's weakly_canonical resolves symlinks (/tmp -> /private/tmp).
+		char Resolved[PATH_MAX];
+		if (::realpath(TCHAR_TO_UTF8(*Text), Resolved) != nullptr)
+		{
+			Text = UTF8_TO_TCHAR(Resolved);
+		}
+		// "/" is the only root on Mac; keep it, trim any other trailing slash.
+		while (Text.Len() > 1 && Text.EndsWith(TEXT("/")))
+			Text.LeftChopInline(1);
+#endif
 		Text.ReplaceInline(TEXT("\\"), TEXT("/"));
 		while (Text.Len() > 3 && Text.EndsWith(TEXT("/")))
 			Text.LeftChopInline(1);

@@ -118,6 +118,20 @@ public:
 	virtual FString GetTypeId() const override { return TEXT("intent_not_found"); }
 };
 
+/**
+ * An addressed classifier took the unsure exit. Empty Node = any classifier that ran.
+ * The logprob classifier has no unsure exit, so a near-tie there stays not_found.
+ */
+UCLASS(meta = (DisplayName = "Intent: Intent is unsure"))
+class TRYLLCLIENTEDITOR_API UTryllIntentUnsureCheck : public UTryllDialogCheck
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Check")
+	FString Node;
+	virtual FString GetTypeId() const override { return TEXT("intent_unsure"); }
+};
+
 /** A ClassifyAttributesLLM slot equals Value exactly. */
 UCLASS(meta = (DisplayName = "Attribute: Attribute equals"))
 class TRYLLCLIENTEDITOR_API UTryllAttributeEqualsCheck : public UTryllDialogCheck

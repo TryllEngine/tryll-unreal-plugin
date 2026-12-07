@@ -1,7 +1,7 @@
 {
     "FileVersion": 3,
-    "Version": 1002,
-    "VersionName": "0.10.2",
+    "Version": 1100,
+    "VersionName": "0.11.0",
     "FriendlyName": "Tryll MetaHuman Lip Sync",
     "Description": "Drives MetaHuman faces from Tryll TTS audio at runtime via Epic's realtime speech-to-animation model.",
     "Category": "Tryll",
@@ -15,7 +15,8 @@
             "Type": "Runtime",
             "LoadingPhase": "Default",
             "PlatformAllowList": [
-                "Win64"
+                "Win64",
+                "Mac"
             ]
         },
         {
@@ -23,7 +24,8 @@
             "Type": "Editor",
             "LoadingPhase": "Default",
             "PlatformAllowList": [
-                "Win64"
+                "Win64",
+                "Mac"
             ]
         }
     ],

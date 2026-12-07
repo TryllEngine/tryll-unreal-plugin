@@ -52,6 +52,18 @@ bool FTryllEditorPrompts::OpenFileDialog(const void* ParentWindowHandle, const F
 		ParentWindowHandle, Title, DefaultPath, DefaultFile, FileTypes, Flags, OutFilenames);
 }
 
+bool FTryllEditorPrompts::OpenDirectoryDialog(const void* ParentWindowHandle, const FString& Title,
+	const FString& DefaultPath, FString& OutFolderName)
+{
+	if (TryllEditorPromptsPrivate::GOverride)
+	{
+		return TryllEditorPromptsPrivate::GOverride->OpenDirectoryDialog(
+			ParentWindowHandle, Title, DefaultPath, OutFolderName);
+	}
+	IDesktopPlatform* Platform = FDesktopPlatformModule::Get();
+	return Platform && Platform->OpenDirectoryDialog(ParentWindowHandle, Title, DefaultPath, OutFolderName);
+}
+
 void FTryllEditorPrompts::SetOverrideForTests(ITryllEditorPrompts* Override)
 {
 	TryllEditorPromptsPrivate::GOverride = Override;

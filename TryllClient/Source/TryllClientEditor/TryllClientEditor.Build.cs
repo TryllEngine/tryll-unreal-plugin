@@ -41,7 +41,7 @@ public class TryllClientEditor : ModuleRules
 			"AssetTools",    // IAssetTypeActions registration for UTryllWorkflowAsset
 			"KismetWidgets", // SLevelOfDetailBranchNode and shared graph node widgets
 			"ApplicationCore",
-			"HTTP",      // Welcome: the tryll.server.install event
+			"HTTP",      // Welcome: the tryll.server.install and tryll.welcome.survey events
 			"MainFrame", // Welcome: open the tab once the main frame exists
 		});
 
